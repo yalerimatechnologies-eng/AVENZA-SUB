@@ -1,145 +1,145 @@
-import { supabase, isAuthorizedSuperAdmin, SUPER_ADMIN_EMAIL } from './supabase';
-import type { CustomerRegistrationPayload } from '../types/auth';
+import { supabase } from './supabase';
+import type { NigerianState, AccountTier } from '../types/auth';
 
-export interface AuthResult<T = unknown> {
-  success: boolean;
-  data?: T;
-  message?: string;
-  errorCode?: string;
+export interface AuthError {
+  message: string;
+  status?: number;
+  code?: string;
 }
 
-export const AuthService = {
-  // Map raw backend errors to friendly customer notices
-  sanitizeError(error: unknown): string {
-    const raw = (error as Error)?.message || '';
-    if (!raw) return 'Unable to complete request. Please verify your connection.';
-    if (raw.includes('Invalid login credentials')) return 'Incorrect email, phone number, or password.';
-    if (raw.includes('User already registered')) return 'An account with this email or phone already exists.';
-    if (raw.includes('Password should be at least')) return 'Password must be at least 8 characters long.';
-    if (raw.includes('rate limit')) return 'Too many attempts. Please wait a moment and try again.';
-    if (raw.includes('network') || raw.includes('Failed to fetch')) return 'Network connection interrupted. Please try again.';
-    return 'Authentication could not be completed. Please check your details.';
-  },
+export interface SignUpCustomerData {
+  email: string;
+  password: string;
+  fullName: string;
+  phone: string;
+  state: NigerianState;
+  accountTier: AccountTier;
+  transactionPin: string;
+}
 
-  // Customer Sign In (Email or Nigerian Phone)
-  async signInWithIdentifier(identifier: string, password: string): Promise<AuthResult> {
+export interface AuthResponse {
+  user: any;
+  session: any;
+}
+
+function mapAuthErrorMessage(rawMessage: string): string {
+  if (/invalid login credentials/i.test(rawMessage)) {
+    return 'Invalid email/phone or password. Please verify and try again.';
+  }
+  if (/user already registered/i.test(rawMessage)) {
+    return 'An account with this email address already exists. Please sign in instead.';
+  }
+  if (/password should be at least/i.test(rawMessage)) {
+    return 'Password must be at least 8 characters in length.';
+  }
+  if (/rate limit/i.test(rawMessage)) {
+    return 'Too many attempts. Please pause for a moment and try again.';
+  }
+  return rawMessage;
+}
+
+export async function signInWithCustomerCredentials(
+  identifier: string,
+  password: string
+): Promise<AuthResponse> {
+  const cleanId = identifier.trim();
+  const emailToUse = cleanId.includes('@')
+    ? cleanId.toLowerCase()
+    : `${cleanId.replace(/\D/g, '')}@avenzsubng.com`;
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: emailToUse,
+    password,
+  });
+
+  if (error) {
+    throw {
+      message: mapAuthErrorMessage(error.message),
+      code: error.code || 'AUTH_ERROR',
+    } as AuthError;
+  }
+
+  return {
+    user: data.user,
+    session: data.session,
+  };
+}
+
+export async function signUpCustomer(
+  data: SignUpCustomerData
+): Promise<AuthResponse> {
+  const { data: authData, error: signUpError } = await supabase.auth.signUp({
+    email: data.email.toLowerCase().trim(),
+    password: data.password,
+    options: {
+      data: {
+        full_name: data.fullName.trim(),
+        phone: data.phone,
+        state: data.state,
+        account_tier: data.accountTier,
+      },
+    },
+  });
+
+  if (signUpError) {
+    throw {
+      message: mapAuthErrorMessage(signUpError.message),
+      code: signUpError.code || 'SIGNUP_ERROR',
+    } as AuthError;
+  }
+
+  // Attempt to initialize profile in Supabase profiles table
+  if (authData.user) {
     try {
-      const cleanId = identifier.trim();
-      const isEmail = cleanId.includes('@');
-
-      let response;
-      if (isEmail) {
-        response = await supabase.auth.signInWithPassword({
-          email: cleanId.toLowerCase(),
-          password,
-        });
-      } else {
-        const phoneFormatted = cleanId.startsWith('+234')
-          ? cleanId
-          : cleanId.startsWith('0')
-          ? `+234${cleanId.slice(1)}`
-          : `+234${cleanId}`;
-
-        response = await supabase.auth.signInWithPassword({
-          phone: phoneFormatted,
-          password,
-        });
-      }
-
-      if (response.error) throw response.error;
-      return { success: true, data: response.data.user };
-    } catch (err) {
-      return { success: false, message: this.sanitizeError(err) };
-    }
-  },
-
-  // Customer Registration
-  async registerCustomer(payload: CustomerRegistrationPayload, password: string): Promise<AuthResult> {
-    try {
-      const metadata = {
-        first_name: payload.firstName.trim(),
-        last_name: payload.lastName.trim(),
-        phone: payload.phone,
-        state: payload.stateOfResidence,
-        account_type: payload.accountType,
-        transaction_pin: payload.transactionPin,
-        referral_code: payload.referralCode || null,
-        role: 'customer',
-      };
-
-      const { data, error } = await supabase.auth.signUp({
-        email: payload.email.trim().toLowerCase(),
-        password,
-        options: { data: metadata },
-      });
-
-      if (error) throw error;
-      return {
-        success: true,
-        data: { user: data.user, session: data.session },
-        message: data.session ? 'Account ready!' : 'Please check your email to verify your registration.',
-      };
-    } catch (err) {
-      return { success: false, message: this.sanitizeError(err) };
-    }
-  },
-
-  // Google OAuth Initiation
-  async signInWithGoogle(): Promise<AuthResult> {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/`,
+      await supabase.from('profiles').upsert([
+        {
+          id: authData.user.id,
+          email: data.email.toLowerCase().trim(),
+          full_name: data.fullName.trim(),
+          phone: data.phone,
+          state: data.state,
+          account_tier: data.accountTier,
+          role: 'customer',
+          is_verified: false,
+          wallet_balance: 0.00,
         },
-      });
-      if (error) throw error;
-      return { success: true };
-    } catch (err) {
-      return { success: false, message: 'Google sign-in is temporarily unavailable. Please use email or phone.' };
-    }
-  },
-
-  // Password Recovery
-  async sendPasswordRecovery(email: string): Promise<AuthResult> {
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}/forgot-password`,
-      });
-      if (error) throw error;
-      return { success: true, message: 'Password recovery link has been dispatched to your email.' };
-    } catch (err) {
-      return { success: false, message: this.sanitizeError(err) };
-    }
-  },
-
-  // Super Admin Primary Authentication
-  async authenticateSuperAdmin(password: string): Promise<AuthResult> {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: SUPER_ADMIN_EMAIL,
-        password,
-      });
-
-      if (error) throw error;
-      if (!data.user || !isAuthorizedSuperAdmin(data.user)) {
-        await supabase.auth.signOut();
-        return { success: false, message: 'Access Denied: Restricted to authorized Super Administrator.' };
-      }
-
-      return { success: true, data: data.user };
-    } catch (err) {
-      return { success: false, message: 'Administrator credentials could not be verified.' };
-    }
-  },
-
-  // Sign Out
-  async signOut(): Promise<void> {
-    try {
-      await supabase.auth.signOut();
+      ]);
     } catch {
-      // Clean local storage if network fails
-      localStorage.removeItem('avenza_auth_session');
+      // Non-blocking sync
     }
-  },
-};
+  }
+
+  return {
+    user: authData.user,
+    session: authData.session,
+  };
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase().trim(), {
+    redirectTo: `${window.location.origin}/login`,
+  });
+
+  if (error) {
+    throw {
+      message: mapAuthErrorMessage(error.message),
+      code: error.code || 'RESET_ERROR',
+    } as AuthError;
+  }
+}
+
+export async function signInWithGoogleOAuth(): Promise<void> {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/`,
+    },
+  });
+
+  if (error) {
+    throw {
+      message: mapAuthErrorMessage(error.message),
+      code: error.code || 'OAUTH_ERROR',
+    } as AuthError;
+  }
+}

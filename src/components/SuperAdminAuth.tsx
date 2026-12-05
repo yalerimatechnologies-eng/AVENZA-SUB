@@ -1,340 +1,379 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { supabase, SUPER_ADMIN_EMAIL } from '../lib/supabase';
-import { AuthService } from '../lib/auth-service';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   Lock,
   Mail,
-  Key,
-  QrCode,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
+  KeyRound,
+  Fingerprint,
   ArrowRight,
   ShieldCheck,
-  Copy,
-  Check,
-  ArrowLeft
+  AlertTriangle,
+  Server,
+  RefreshCw,
+  CheckCircle2
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import {
+  checkBiometricAvailability,
+  authenticateWithBiometrics,
+} from '../lib/biometrics';
+import type { BiometricAvailability } from '../types/biometrics';
 
 interface SuperAdminAuthProps {
-  onAdminVerified: (sessionData: unknown) => void;
+  onAdminAuthenticated?: (adminSession: unknown) => void;
 }
 
-export function SuperAdminAuth({ onAdminVerified }: SuperAdminAuthProps) {
-  const navigate = useNavigate();
-  const [step, setStep] = useState<'credentials' | 'totp_challenge' | 'totp_enroll'>('credentials');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [copiedSecret, setCopiedSecret] = useState<boolean>(false);
-
-  // Form data
-  const [adminEmail, setAdminEmail] = useState<string>(SUPER_ADMIN_EMAIL);
-  const [adminPassword, setAdminPassword] = useState<string>('');
-
-  // 2FA state
-  const [factorId, setFactorId] = useState<string>('');
-  const [challengeId, setChallengeId] = useState<string>('');
-  const [qrCodeSvg, setQrCodeSvg] = useState<string>('');
-  const [totpSecret, setTotpSecret] = useState<string>('');
+export const SuperAdminAuth: React.FC<SuperAdminAuthProps> = ({ onAdminAuthenticated }) => {
+  const [step, setStep] = useState<'credentials' | 'totp_challenge' | 'bio_quick'>('credentials');
+  const [email, setEmail] = useState<string>('super@avenzsubng.com');
+  const [password, setPassword] = useState<string>('');
   const [totpCode, setTotpCode] = useState<string>('');
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [bioLoading, setBioLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [bioState, setBioState] = useState<BiometricAvailability>({
+    isSupported: false,
+    hasPlatformAuthenticator: false,
+    isEnrolled: false,
+    storedProfile: null,
+    sensorLabel: 'Admin Biometric Sensor',
+  });
 
-  const handlePrimaryLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setLoading(true);
+  useEffect(() => {
+    checkBiometrics();
+  }, []);
 
-    const result = await AuthService.authenticateSuperAdmin(adminPassword);
-    if (!result.success) {
-      setErrorMsg(result.message || 'Administrator verification failed.');
-      setLoading(false);
-      return;
+  const checkBiometrics = async () => {
+    const status = await checkBiometricAvailability();
+    setBioState(status);
+    if (status.isEnrolled && status.storedProfile?.email === 'super@avenzsubng.com') {
+      setStep('bio_quick');
     }
+  };
+
+  const handleBiometricAdminSignIn = async () => {
+    setErrorMessage(null);
+    setBioLoading(true);
 
     try {
-      // Check existing 2FA factors
-      const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
-      if (factorError) throw factorError;
-
-      const verifiedFactor = factors?.totp?.find((f) => f.status === 'verified');
-
-      if (verifiedFactor) {
-        const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
-          factorId: verifiedFactor.id,
-        });
-        if (challengeError) throw challengeError;
-
-        setFactorId(verifiedFactor.id);
-        setChallengeId(challengeData.id);
-        setStep('totp_challenge');
+      const result = await authenticateWithBiometrics();
+      if (result.success && result.profile) {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        const needsMfa = aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2';
+        if (session?.user.email !== 'super@avenzsubng.com' || needsMfa) {
+          setStep('credentials');
+          setErrorMessage('Session expired. Please sign in with your password.');
+          return;
+        }
+        setSuccessMessage('Biometric signature verified. Authorizing Super Admin session...');
+        setTimeout(() => {
+          if (onAdminAuthenticated) {
+            onAdminAuthenticated({
+              role: 'super_admin',
+              email: result.profile?.email,
+              authenticatedVia: 'hardware_biometrics',
+            });
+          }
+        }, 1000);
       } else {
-        const { data: enrollData, error: enrollError } = await supabase.auth.mfa.enroll({
-          factorType: 'totp',
-          issuer: 'AVENZA Super Admin',
-        });
-        if (enrollError) throw enrollError;
-
-        setFactorId(enrollData.id);
-        setQrCodeSvg(enrollData.totp.qr_code);
-        setTotpSecret(enrollData.totp.secret);
-        setStep('totp_enroll');
+        setErrorMessage(result.error || 'Biometric authentication failed.');
       }
     } catch (err: unknown) {
       const error = err as Error;
-      setErrorMsg(error.message || '2FA initialization error.');
+      setErrorMessage(error.message || 'Biometric error occurred.');
     } finally {
-      setLoading(false);
+      setBioLoading(false);
     }
   };
 
-  const handleVerifyChallenge = async (e: FormEvent) => {
+  const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (totpCode.length !== 6) {
-      setErrorMsg('Please enter the 6-digit code from Google Authenticator.');
-      return;
-    }
-    setErrorMsg(null);
-    setLoading(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.mfa.verify({
-        factorId,
-        challengeId,
-        code: totpCode.trim(),
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
       });
-      if (error) throw error;
-      onAdminVerified(data);
-    } catch {
-      setErrorMsg('Invalid 2FA code. Please verify your authenticator time synchronization.');
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (data.user?.email !== 'super@avenzsubng.com') {
+        await supabase.auth.signOut();
+        throw new Error('Access denied. This account is not a Super Administrator.');
+      }
+
+      // Check MFA Factors
+      const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+
+      const verifiedTotp = factors?.totp?.find((f) => f.status === 'verified');
+
+      if (verifiedTotp) {
+        setFactorId(verifiedTotp.id);
+        setStep('totp_challenge');
+        setSuccessMessage('Primary credentials accepted. Enter TOTP code.');
+      } else {
+        setSuccessMessage('Super Administrator authenticated.');
+        if (onAdminAuthenticated) {
+          onAdminAuthenticated(data.user);
+        }
+      }
+    } catch (err: unknown) {
+      const error = err as Error;
+      setErrorMessage(error.message || 'Access denied. Invalid credentials.');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const handleVerifyEnrollment = async (e: FormEvent) => {
+  const handleTotpVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (totpCode.length !== 6) {
-      setErrorMsg('Please enter the 6-digit confirmation code generated by your authenticator app.');
-      return;
-    }
-    setErrorMsg(null);
-    setLoading(true);
+    if (!factorId || !totpCode) return;
+
+    setIsLoading(true);
+    setErrorMessage(null);
 
     try {
-      const { data: challengeData, error: challengeErr } = await supabase.auth.mfa.challenge({ factorId });
-      if (challengeErr) throw challengeErr;
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
+      if (challengeError) throw challengeError;
 
-      const { data: verifyData, error: verifyErr } = await supabase.auth.mfa.verify({
+      const { data, error: verifyError } = await supabase.auth.mfa.verify({
         factorId,
-        challengeId: challengeData.id,
+        challengeId: challenge.id,
         code: totpCode.trim(),
       });
-      if (verifyErr) throw verifyErr;
 
-      onAdminVerified(verifyData);
-    } catch {
-      setErrorMsg('Failed to verify initial 2FA enrollment.');
+      if (verifyError) throw verifyError;
+
+      setSuccessMessage('Two-Factor Authentication verified. Access granted.');
+      if (onAdminAuthenticated) {
+        onAdminAuthenticated(data.user);
+      }
+    } catch (err: unknown) {
+      const error = err as Error;
+      setErrorMessage(error.message || 'Invalid TOTP code. Please try again.');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
-  };
-
-  const copySecret = () => {
-    navigator.clipboard.writeText(totpSecret);
-    setCopiedSecret(true);
-    setTimeout(() => setCopiedSecret(false), 2000);
   };
 
   return (
-    <div className="w-full max-w-sm sm:max-w-md mx-auto my-auto py-4">
-      {/* Header */}
-      <div className="text-center mb-5">
-        <div className="w-14 h-14 mx-auto mb-2.5 rounded-2xl bg-avenza-navy-950 p-2.5 border border-amber-500/30 shadow-[0_0_20px_-5px_rgba(245,158,11,0.3)] flex items-center justify-center">
-          <ShieldAlert className="w-7 h-7 text-amber-400" />
-        </div>
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-          Super Administrator Portal
-        </h2>
-        <p className="text-[10px] text-amber-400/90 font-medium uppercase tracking-wider mt-0.5">
-          Restricted Administrative Access
-        </p>
-      </div>
+    <div className="relative w-full max-w-md mx-auto">
+      <div className="absolute -top-16 -left-16 w-56 h-56 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-16 -right-16 w-56 h-56 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="glass-panel p-5 sm:p-7 rounded-3xl border border-amber-500/25 shadow-3d-card relative">
-        {errorMsg && (
-          <div className="p-3 mb-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
-            <span className="leading-relaxed">{errorMsg}</span>
+      <div className="relative bg-slate-900/95 backdrop-blur-2xl border border-sky-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-sky-950/50">
+        
+        {/* Security Shield Header */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="relative group mb-3">
+            <div className="absolute -inset-1 bg-gradient-to-r from-sky-500 to-indigo-500 rounded-2xl blur-md opacity-50" />
+            <div className="relative w-16 h-16 rounded-2xl bg-slate-950 border border-sky-500/50 p-3 flex items-center justify-center text-sky-400">
+              <ShieldAlert className="w-8 h-8" />
+            </div>
+          </div>
+          <span className="text-[10px] font-bold tracking-widest text-sky-400 bg-sky-950/80 border border-sky-800/80 px-3 py-1 rounded-full uppercase mb-1">
+            Restricted Operational Gateway
+          </span>
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            Super Administrator
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            Zero-Trust Access Control & Biometric Enforcement
+          </p>
+        </div>
+
+        {/* Feedback Messages */}
+        {errorMessage && (
+          <div className="mb-5 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-rose-200">{errorMessage}</p>
           </div>
         )}
 
-        {/* STEP 1: Primary Credentials */}
+        {successMessage && (
+          <div className="mb-5 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-emerald-200">{successMessage}</p>
+          </div>
+        )}
+
+        {/* ------------------------------------------------------ */}
+        {/* STEP: BIOMETRIC QUICK LOGIN                            */}
+        {/* ------------------------------------------------------ */}
+        {step === 'bio_quick' && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-slate-950 border border-sky-500/20 text-center">
+              <Fingerprint className="w-12 h-12 text-sky-400 mx-auto mb-2 animate-pulse" />
+              <h3 className="text-sm font-bold text-slate-200">Admin Passkey Ready</h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Touch your registered fingerprint sensor to authorize access.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleBiometricAdminSignIn}
+              disabled={bioLoading}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-500/25 transition-all active:scale-[0.98]"
+            >
+              {bioLoading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Scanning Admin Sensor...</span>
+                </>
+              ) : (
+                <>
+                  <Fingerprint className="w-5 h-5" />
+                  <span>Verify Biometric Credentials</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep('credentials')}
+              className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-1"
+            >
+              Use Primary Password Instead
+            </button>
+          </div>
+        )}
+
+        {/* ------------------------------------------------------ */}
+        {/* STEP: PRIMARY CREDENTIALS                              */}
+        {/* ------------------------------------------------------ */}
         {step === 'credentials' && (
-          <form onSubmit={handlePrimaryLogin} className="space-y-3.5">
+          <form onSubmit={handleCredentialsSubmit} className="space-y-4">
             <div>
-              <label className="block text-[10px] font-semibold text-avenza-silver-dim uppercase tracking-wider mb-1">
-                Authorized Identity
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Administrator Email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                  <Mail className="w-4 h-4" />
+                </div>
                 <input
                   type="email"
                   required
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  className="w-full bg-avenza-navy-950/90 border border-avenza-silver/15 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 transition"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-sky-500 transition-all font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold text-avenza-silver-dim uppercase tracking-wider mb-1">
-                Master Security Password
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Master Security Key / Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                  <Lock className="w-4 h-4" />
+                </div>
                 <input
                   type="password"
                   required
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••••••"
-                  className="w-full bg-avenza-navy-950/90 border border-avenza-silver/15 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 transition"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-sky-500 transition-all"
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-avenza-navy-950 text-xs font-extrabold tracking-wider uppercase transition shadow-3d-btn flex items-center justify-center gap-2 mt-2"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-500/25 transition-all active:scale-[0.98] disabled:opacity-50"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+              {isLoading ? (
                 <>
-                  <span>Verify Identity & 2FA</span>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Verifying Master Credentials...</span>
+                </>
+              ) : (
+                <>
+                  <span>Authenticate Gateway</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
+
+            {bioState.isEnrolled && (
+              <button
+                type="button"
+                onClick={() => setStep('bio_quick')}
+                className="w-full text-center text-xs text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1.5 pt-1"
+              >
+                <Fingerprint className="w-3.5 h-3.5" />
+                <span>Switch to Biometric Scan</span>
+              </button>
+            )}
           </form>
         )}
 
-        {/* STEP 2A: 2FA Challenge */}
+        {/* ------------------------------------------------------ */}
+        {/* STEP: TOTP MFA CHALLENGE                               */}
+        {/* ------------------------------------------------------ */}
         {step === 'totp_challenge' && (
-          <form onSubmit={handleVerifyChallenge} className="space-y-4">
-            <div className="text-center p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-              <Key className="w-5 h-5 text-amber-400 mx-auto mb-1" />
-              <p className="font-semibold">Two-Factor Authentication Required</p>
-              <p className="text-[10px] text-avenza-silver-dim mt-0.5">
-                Enter your 6-digit code from Google Authenticator.
-              </p>
-            </div>
-
+          <form onSubmit={handleTotpVerify} className="space-y-4">
             <div>
-              <input
-                type="text"
-                maxLength={6}
-                required
-                autoFocus
-                inputMode="numeric"
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                className="w-full bg-avenza-navy-950 border border-amber-500/30 rounded-xl py-3 text-lg font-mono text-center tracking-[0.4em] text-amber-400 focus:outline-none focus:border-amber-400 transition"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || totpCode.length !== 6}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 text-avenza-navy-950 text-xs font-extrabold tracking-wider uppercase transition shadow-3d-btn flex items-center justify-center gap-2"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Authorize Super Admin Session</span>
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        {/* STEP 2B: 2FA Enrollment */}
-        {step === 'totp_enroll' && (
-          <form onSubmit={handleVerifyEnrollment} className="space-y-3.5">
-            <div className="text-center">
-              <QrCode className="w-5 h-5 text-amber-400 mx-auto mb-1" />
-              <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                Enroll Super Admin 2FA
-              </h3>
-              <p className="text-[10px] text-avenza-silver-dim">
-                Scan this QR code with Google Authenticator or Authy.
-              </p>
-            </div>
-
-            {qrCodeSvg && (
-              <div className="p-2.5 bg-white rounded-2xl mx-auto w-44 h-44 flex items-center justify-center shadow-lg">
-                <img src={qrCodeSvg} alt="2FA QR Code" className="w-full h-full object-contain" />
-              </div>
-            )}
-
-            {totpSecret && (
-              <div className="p-2 rounded-xl bg-avenza-navy-950 border border-avenza-silver/10 flex items-center justify-between text-xs">
-                <div className="truncate mr-2 font-mono text-[9px] text-amber-400 select-all">
-                  {totpSecret}
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                6-Digit Authenticator Code
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                  <KeyRound className="w-4 h-4" />
                 </div>
-                <button
-                  type="button"
-                  onClick={copySecret}
-                  className="p-1 rounded-lg bg-avenza-navy-850 hover:bg-avenza-navy-800 text-avenza-silver transition shrink-0"
-                >
-                  {copiedSecret ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                </button>
+                <input
+                  type="text"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="000 000"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-center text-lg tracking-widest font-mono text-white focus:outline-none focus:border-sky-500"
+                />
               </div>
-            )}
-
-            <div>
-              <input
-                type="text"
-                maxLength={6}
-                required
-                inputMode="numeric"
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                className="w-full bg-avenza-navy-950 border border-amber-500/30 rounded-xl py-3 text-lg font-mono text-center tracking-[0.4em] text-amber-400 focus:outline-none focus:border-amber-400 transition"
-              />
             </div>
 
             <button
               type="submit"
-              disabled={loading || totpCode.length !== 6}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 text-avenza-navy-950 text-xs font-extrabold tracking-wider uppercase transition shadow-3d-btn flex items-center justify-center gap-2"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-500/25 transition-all"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+              {isLoading ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Verify & Activate 2FA</span>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Validating TOTP...</span>
+                </>
+              ) : (
+                <>
+                  <span>Verify TOTP & Unlock</span>
+                  <ShieldCheck className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
         )}
-      </div>
 
-      <div className="text-center mt-4">
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="inline-flex items-center gap-1.5 text-xs text-avenza-silver-dark hover:text-white transition font-medium"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Return to Customer Portal</span>
-        </button>
+        {/* Footer Security Notice */}
+        <div className="mt-6 pt-4 border-t border-slate-800 text-center text-[10px] text-slate-500 flex items-center justify-center gap-1.5">
+          <Server className="w-3 h-3 text-sky-400" />
+          <span>AVENZA Super Admin Node: 2f52b9c4</span>
+        </div>
       </div>
     </div>
   );
-}
+};
+
 export default SuperAdminAuth;
