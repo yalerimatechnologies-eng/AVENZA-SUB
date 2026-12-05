@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   ShieldAlert,
   Lock,
   Mail,
   KeyRound,
-  Fingerprint,
   ArrowRight,
   ShieldCheck,
   AlertTriangle,
@@ -13,82 +12,20 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import {
-  checkBiometricAvailability,
-  authenticateWithBiometrics,
-} from '../lib/biometrics';
-import type { BiometricAvailability } from '../types/biometrics';
 
 interface SuperAdminAuthProps {
   onAdminAuthenticated?: (adminSession: unknown) => void;
 }
 
 export const SuperAdminAuth: React.FC<SuperAdminAuthProps> = ({ onAdminAuthenticated }) => {
-  const [step, setStep] = useState<'credentials' | 'totp_challenge' | 'bio_quick'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'totp_challenge'>('credentials');
   const [email, setEmail] = useState<string>('super@avenzsubng.com');
   const [password, setPassword] = useState<string>('');
   const [totpCode, setTotpCode] = useState<string>('');
   const [factorId, setFactorId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [bioLoading, setBioLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [bioState, setBioState] = useState<BiometricAvailability>({
-    isSupported: false,
-    hasPlatformAuthenticator: false,
-    isEnrolled: false,
-    storedProfile: null,
-    sensorLabel: 'Admin Biometric Sensor',
-  });
-
-  useEffect(() => {
-    checkBiometrics();
-  }, []);
-
-  const checkBiometrics = async () => {
-    const status = await checkBiometricAvailability();
-    setBioState(status);
-    if (status.isEnrolled && status.storedProfile?.email === 'super@avenzsubng.com') {
-      setStep('bio_quick');
-    }
-  };
-
-  const handleBiometricAdminSignIn = async () => {
-    setErrorMessage(null);
-    setBioLoading(true);
-
-    try {
-      const result = await authenticateWithBiometrics();
-      if (result.success && result.profile) {
-        const { data: { session } } = await supabase.auth.getSession();
-        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        const needsMfa = aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2';
-        if (session?.user.email !== 'super@avenzsubng.com' || needsMfa) {
-          setStep('credentials');
-          setErrorMessage('Session expired. Please sign in with your password.');
-          return;
-        }
-        setSuccessMessage('Biometric signature verified. Authorizing Super Admin session...');
-        setTimeout(() => {
-          if (onAdminAuthenticated) {
-            onAdminAuthenticated({
-              role: 'super_admin',
-              email: result.profile?.email,
-              authenticatedVia: 'hardware_biometrics',
-            });
-          }
-        }, 1000);
-      } else {
-        setErrorMessage(result.error || 'Biometric authentication failed.');
-      }
-    } catch (err: unknown) {
-      const error = err as Error;
-      setErrorMessage(error.message || 'Biometric error occurred.');
-    } finally {
-      setBioLoading(false);
-    }
-  };
-
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -187,7 +124,7 @@ export const SuperAdminAuth: React.FC<SuperAdminAuthProps> = ({ onAdminAuthentic
             Super Administrator
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Zero-Trust Access Control & Biometric Enforcement
+            Password and authenticator code required
           </p>
         </div>
 
@@ -203,48 +140,6 @@ export const SuperAdminAuth: React.FC<SuperAdminAuthProps> = ({ onAdminAuthentic
           <div className="mb-5 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
             <p className="text-xs text-emerald-200">{successMessage}</p>
-          </div>
-        )}
-
-        {/* ------------------------------------------------------ */}
-        {/* STEP: BIOMETRIC QUICK LOGIN                            */}
-        {/* ------------------------------------------------------ */}
-        {step === 'bio_quick' && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-slate-950 border border-sky-500/20 text-center">
-              <Fingerprint className="w-12 h-12 text-sky-400 mx-auto mb-2 animate-pulse" />
-              <h3 className="text-sm font-bold text-slate-200">Admin Passkey Ready</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Touch your registered fingerprint sensor to authorize access.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBiometricAdminSignIn}
-              disabled={bioLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-500/25 transition-all active:scale-[0.98]"
-            >
-              {bioLoading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Scanning Admin Sensor...</span>
-                </>
-              ) : (
-                <>
-                  <Fingerprint className="w-5 h-5" />
-                  <span>Verify Biometric Credentials</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStep('credentials')}
-              className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-1"
-            >
-              Use Primary Password Instead
-            </button>
           </div>
         )}
 
@@ -308,16 +203,6 @@ export const SuperAdminAuth: React.FC<SuperAdminAuthProps> = ({ onAdminAuthentic
               )}
             </button>
 
-            {bioState.isEnrolled && (
-              <button
-                type="button"
-                onClick={() => setStep('bio_quick')}
-                className="w-full text-center text-xs text-sky-400 hover:text-sky-300 flex items-center justify-center gap-1.5 pt-1"
-              >
-                <Fingerprint className="w-3.5 h-3.5" />
-                <span>Switch to Biometric Scan</span>
-              </button>
-            )}
           </form>
         )}
 

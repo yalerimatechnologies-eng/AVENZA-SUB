@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: dark;
-  --bg-primary: #070B16;
+  --bg-primary: #080D1A;
 }
 
 body {
@@ -40,7 +40,7 @@ body {
     radial-gradient(60% 40% at 85% 0%, rgba(40, 123, 255, 0.18), transparent 70%),
     radial-gradient(50% 35% at 0% 100%, rgba(32, 223, 255, 0.10), transparent 70%),
     repeating-radial-gradient(circle at 100% 0%, transparent 0 63px, rgba(199, 208, 224, 0.035) 63px 64px),
-    #070B16;
+    #080D1A;
 }
 .av-card {
   background: linear-gradient(160deg, #202B40 0%, #0D1424 100%);
@@ -64,3 +64,25 @@ body {
 @keyframes av-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 @keyframes av-sweep { 60%, 100% { transform: translateX(100%); } }
 @keyframes av-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* Silver and pearl surfaces */
+.av-pearl { background: linear-gradient(145deg, #FFFFFF 0%, #F7F9FD 45%, #C8D1DF 100%); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(94,108,134,.35), 0 12px 22px -14px #000; }
+.av-panel { background: linear-gradient(165deg, #14294f 0%, #0b1428 60%); border: 1px solid rgba(200,209,223,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 22px 40px -24px #000; }
+.av-field { background: #080D1A; border: 1px solid rgba(200,209,223,.18); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
+.av-field:focus-within { border-color: #25DDF5; }
+.av-primary { color: #fff; background: linear-gradient(180deg, #3d8aff, #1d5fe0); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 #123a8c; }
+.av-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #123a8c; }
+.av-primary:disabled { opacity: .6; }
+.av-silver-text { background: linear-gradient(180deg, #fff 30%, #C8D1DF 60%, #8996AB); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Biometric sensor */
+.av-sensor-orbit { transform-origin: 50px 48px; animation: av-spin 6s linear infinite; }
+.av-sensor-status { stroke: transparent; }
+.av-sensor-active .av-sensor-orbit { animation-duration: .9s; }
+.av-sensor-active .av-ridges { animation: av-pulse 1.1s ease-in-out infinite; }
+.av-sensor-success .av-sensor-status { stroke: #25DDF5; }
+.av-sensor-error .av-sensor-status { stroke: #f43f5e; }
+.av-sensor-success .av-sensor-orbit, .av-sensor-error .av-sensor-orbit { display: none; }
+.av-sensor-error { animation: av-shake .35s ease; }
+@keyframes av-pulse { 50% { opacity: .45; } }
+@keyframes av-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }

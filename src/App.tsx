@@ -7,6 +7,15 @@ import { CustomerDashboard } from './components/CustomerDashboard';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { AvenzaLoader } from './components/AvenzaLoader';
 
+const toCustomer = (u: any) => ({
+  id: u.id,
+  email: u.email,
+  fullName: u.user_metadata?.full_name || u.user_metadata?.name || 'AVENZA Customer',
+  phone: u.user_metadata?.phone,
+  state: u.user_metadata?.state || 'Lagos',
+  accountTier: u.user_metadata?.account_tier || 'starter',
+});
+
 export const App: React.FC = () => {
   const [sessionUser, setSessionUser] = useState<any>(null);
   const [adminSession, setAdminSession] = useState<any>(null);
@@ -24,15 +33,7 @@ export const App: React.FC = () => {
               setAdminSession({ role: 'super_admin', email: session.user.email });
             }
           } else {
-            setSessionUser({
-              id: session.user.id,
-              email: session.user.email,
-              fullName: session.user.user_metadata?.full_name || 'AVENZA Customer',
-              phone: session.user.user_metadata?.phone,
-              state: session.user.user_metadata?.state || 'Lagos',
-              accountTier: session.user.user_metadata?.account_tier || 'starter',
-              walletBalance: 0.00,
-            });
+            setSessionUser(toCustomer(session.user));
           }
         }
       } catch {
@@ -45,8 +46,13 @@ export const App: React.FC = () => {
     restoreSession();
   }, []);
 
-  const handleCustomerAuthSuccess = (user: any) => {
-    setSessionUser(user);
+  const handleCustomerAuthSuccess = async (user: any) => {
+    if (user.email === 'super@avenzsubng.com') {
+      await supabase.auth.signOut();
+      navigate('/avenzascure-super-administrator');
+      return;
+    }
+    setSessionUser(toCustomer(user));
     navigate('/');
   };
 

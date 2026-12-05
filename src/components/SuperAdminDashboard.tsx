@@ -1,20 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   ShieldAlert,
   Activity,
   Layers,
   FileText,
   LogOut,
-  Fingerprint,
   ShieldCheck,
-  Trash2
 } from 'lucide-react';
-import type { BiometricAvailability } from '../types/biometrics';
-import {
-  checkBiometricAvailability,
-  enrollBiometricCredential,
-  revokeBiometricCredential
-} from '../lib/biometrics';
+import { PasskeyManager } from './PasskeyManager';
 
 interface SuperAdminDashboardProps {
   adminSession: unknown;
@@ -25,51 +18,6 @@ type AdminSection = 'overview' | 'services' | 'audit' | 'security';
 
 export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSignOut }) => {
   const [section, setSection] = useState<AdminSection>('overview');
-  const [bioState, setBioState] = useState<BiometricAvailability>({
-    isSupported: false,
-    hasPlatformAuthenticator: false,
-    isEnrolled: false,
-    storedProfile: null,
-    sensorLabel: 'Admin Sensor',
-  });
-  const [loading, setLoading] = useState<boolean>(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    refreshBiometrics();
-  }, []);
-
-  const refreshBiometrics = async () => {
-    const status = await checkBiometricAvailability();
-    setBioState(status);
-  };
-
-  const handleEnrollAdminBio = async () => {
-    setLoading(true);
-    const result = await enrollBiometricCredential({
-      id: 'admin_master_root',
-      email: 'super@avenzsubng.com',
-      fullName: 'AVENZA Super Administrator',
-      role: 'super_admin',
-    });
-
-    if (result.success) {
-      setStatusMsg('Super Admin passkey registered to this device.');
-      await refreshBiometrics();
-    } else {
-      setStatusMsg(result.error || 'Biometric enrollment failed.');
-    }
-    setLoading(false);
-  };
-
-  const handleRevokeAdminBio = async () => {
-    setLoading(true);
-    await revokeBiometricCredential('admin_master_root');
-    await refreshBiometrics();
-    setStatusMsg('Super Admin biometric credentials revoked.');
-    setLoading(false);
-  };
-
   return (
     <div className="min-h-screen bg-[#060A12] text-slate-100 flex flex-col justify-between pb-20">
       {/* Admin Operations Header */}
@@ -82,7 +30,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
             <div className="flex items-center gap-2">
               <h1 className="text-base font-extrabold text-white">AVENZA Admin</h1>
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-950/80 text-rose-400 border border-rose-800/80 uppercase">
-                AAL2 Super Admin
+                Super Admin
               </span>
             </div>
             <p className="text-xs text-slate-400">Operational Gateway: 2f52b9c4</p>
@@ -98,14 +46,6 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
           <span>Exit</span>
         </button>
       </header>
-
-      {/* Status banner */}
-      {statusMsg && (
-        <div className="max-w-md mx-auto mt-4 px-4 py-3 bg-sky-950/80 border border-sky-500/40 rounded-2xl text-xs text-sky-200 flex items-center justify-between">
-          <span>{statusMsg}</span>
-          <button type="button" onClick={() => setStatusMsg(null)} className="text-slate-400 hover:text-white">✕</button>
-        </div>
-      )}
 
       {/* Main Admin Content */}
       <main className="flex-1 max-w-md w-full mx-auto px-4 py-5 space-y-5">
@@ -149,41 +89,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
           <div className="space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Admin Passkey Vault</h2>
 
-            <div className="p-4 rounded-2xl bg-slate-900/80 border border-sky-500/30 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Fingerprint className="w-5 h-5 text-sky-400" />
-                  <span className="text-xs font-bold text-white">Super Admin Biometric Key</span>
-                </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  bioState.isEnrolled ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
-                }`}>
-                  {bioState.isEnrolled ? 'Active' : 'Unregistered'}
-                </span>
-              </div>
-
-              {bioState.isEnrolled ? (
-                <button
-                  type="button"
-                  onClick={handleRevokeAdminBio}
-                  disabled={loading}
-                  className="w-full py-2.5 px-3 bg-rose-500/10 text-rose-300 border border-rose-500/30 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Revoke Admin Passkey</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleEnrollAdminBio}
-                  disabled={loading}
-                  className="w-full py-2.5 px-3 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md"
-                >
-                  <Fingerprint className="w-4 h-4" />
-                  <span>{loading ? 'Scanning Sensor...' : 'Enroll Super Admin Biometrics'}</span>
-                </button>
-              )}
-            </div>
+            <PasskeyManager />
           </div>
         )}
       </main>

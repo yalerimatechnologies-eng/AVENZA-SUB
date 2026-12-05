@@ -1,892 +1,240 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  User,
-  Phone,
-  MapPin,
-  Fingerprint,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Sparkles,
-  Zap,
-  Trash2,
-  X
-} from 'lucide-react';
-import {
-  NIGERIAN_STATES,
-  validateNigerianPhone,
-  evaluatePasswordStrength,
-  type NigerianState,
-  type AccountTier,
-} from '../types/auth';
-import type { BiometricAvailability } from '../types/biometrics';
-import {
-  checkBiometricAvailability,
-  authenticateWithBiometrics,
-  enrollBiometricCredential,
-  revokeBiometricCredential
-} from '../lib/biometrics';
-import {
-  signInWithCustomerCredentials,
-  signUpCustomer,
-  requestPasswordReset,
-  signInWithGoogleOAuth,
-  type AuthError,
-} from '../lib/auth-service';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, MapPin, Phone, User, Fingerprint } from 'lucide-react';
+import { NIGERIAN_STATES, validateNigerianPhone, evaluatePasswordStrength, type NigerianState } from '../types/auth';
+import { signInWithCustomerCredentials, signUpCustomer, requestPasswordReset, signInWithGoogleOAuth } from '../lib/auth-service';
+import { describePasskeyError, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
+import { BiometricSensor } from './BiometricSensor';
+import { AvenzaLoader } from './AvenzaLoader';
 
 export type AuthScreenMode = 'signin' | 'register' | 'forgot' | 'login' | 'forgot_password';
+type Mode = 'signin' | 'register' | 'forgot';
 
-interface CustomerAuthProps {
+interface Props {
   initialMode?: AuthScreenMode;
   onAuthSuccess?: (user: unknown) => void;
 }
 
-export const CustomerAuth: React.FC<CustomerAuthProps> = ({
-  initialMode = 'signin',
-  onAuthSuccess,
-}) => {
-  const normalizeMode = (m: AuthScreenMode): 'signin' | 'register' | 'forgot' => {
-    if (m === 'login') return 'signin';
-    if (m === 'forgot_password') return 'forgot';
-    return m as 'signin' | 'register' | 'forgot';
+function Field({ label, icon: Icon, children }: { label: string; icon: typeof User; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-[11px] font-semibold text-[#C8D1DF] mb-1">{label}</span>
+      <span className="av-field flex items-center gap-2 rounded-xl px-3">
+        <Icon className="w-4 h-4 text-[#8996AB] shrink-0" />
+        {children}
+      </span>
+    </label>
+  );
+}
+
+const INPUT = 'flex-1 min-w-0 bg-transparent py-3 text-sm text-white placeholder-[#5E6C86] outline-none';
+
+export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
+  const [mode, setMode] = useState<Mode>(initialMode === 'login' ? 'signin' : initialMode === 'forgot_password' ? 'forgot' : initialMode);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [sensor, setSensor] = useState<SensorState>('idle');
+  const [identifier, setIdentifier] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [state, setState] = useState<NigerianState>('Lagos');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
+
+  const supported = passkeySupported();
+  const hasHint = Boolean(getPasskeyHint());
+  const strength = evaluatePasswordStrength(password);
+
+  const go = (m: Mode) => { setMode(m); setStep(1); setError(''); setNotice(''); setPassword(''); setConfirm(''); };
+
+  const attempt = async (task: () => Promise<void>) => {
+    setBusy(true); setError(''); setNotice('');
+    try { await task(); }
+    catch (e) {
+      const message = (e as Error)?.message || 'Something went wrong. Please try again.';
+      setError(/fetch|network/i.test(message) ? 'No connection. Check your network and try again.' : message);
+    } finally { setBusy(false); }
   };
 
-  const [mode, setMode] = useState<'signin' | 'register' | 'forgot'>(normalizeMode(initialMode));
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
-  const [bioLoading, setBioLoading] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Biometrics State
-  const [bioState, setBioState] = useState<BiometricAvailability>({
-    isSupported: false,
-    hasPlatformAuthenticator: false,
-    isEnrolled: false,
-    storedProfile: null,
-    sensorLabel: 'Biometric Sensor',
-  });
-  const [showBioModal, setShowBioModal] = useState<boolean>(false);
-  const [bioEnrollSuccess, setBioEnrollSuccess] = useState<boolean>(false);
-
-  // Form State
-  const [fullName, setFullName] = useState<string>('');
-  const [identifier, setIdentifier] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [phone, setPhone] = useState<string>('');
-  const [password, setPassword] = useState<string>('');
-  const [confirmPassword, setConfirmPassword] = useState<string>('');
-  const [selectedState, setSelectedState] = useState<NigerianState>('Lagos');
-  const [accountTier, setAccountTier] = useState<AccountTier>('starter');
-  const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
-  const [rememberMe, setRememberMe] = useState<boolean>(true);
-
-  useEffect(() => {
-    refreshBiometricStatus();
-  }, []);
-
-  const refreshBiometricStatus = async () => {
-    const status = await checkBiometricAvailability();
-    setBioState(status);
-  };
-
-  const passwordStrength = evaluatePasswordStrength(password);
-
-  const resetMessages = () => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
-  };
-
-  const handleModeChange = (newMode: 'signin' | 'register' | 'forgot') => {
-    resetMessages();
-    setMode(newMode);
-  };
-
-  const handleBiometricLogin = async () => {
-    resetMessages();
-    setBioLoading(true);
-
+  const passkeyLogin = async () => {
+    setBusy(true); setError(''); setNotice(''); setSensor('active');
     try {
-      const result = await authenticateWithBiometrics();
-      if (result.success && result.profile) {
-        setSuccessMessage(`Biometric verified! Signing in as ${result.profile.fullName || result.profile.email}...`);
-        setIdentifier(result.profile.email);
-
-        setTimeout(() => {
-          if (onAuthSuccess) {
-            onAuthSuccess({
-              id: result.profile?.userId,
-              email: result.profile?.email,
-              fullName: result.profile?.fullName,
-              biometricAuthenticated: true,
-            });
-          }
-        }, 1200);
-      } else {
-        setErrorMessage(result.error || 'Biometric verification failed.');
-      }
-    } catch (err: unknown) {
-      const error = err as Error;
-      setErrorMessage(error.message || 'An error occurred during fingerprint verification.');
-    } finally {
-      setBioLoading(false);
-      await refreshBiometricStatus();
-    }
+      const user = await signInWithPasskey();
+      setSensor('success');
+      onAuthSuccess?.(user);
+    } catch (e) {
+      setSensor('error');
+      setError(describePasskeyError(e));
+    } finally { setBusy(false); }
   };
 
-  const handleEnrollBiometrics = async () => {
-    resetMessages();
-    setBioLoading(true);
-
-    try {
-      const targetEmail = email || identifier;
-      if (!targetEmail) {
-        setErrorMessage('Please enter your email address to link with your fingerprint.');
-        setBioLoading(false);
-        return;
-      }
-
-      const result = await enrollBiometricCredential({
-        id: `user_${Date.now()}`,
-        email: targetEmail.trim().toLowerCase(),
-        fullName: fullName.trim() || 'AVENZA Customer',
-      });
-
-      if (result.success) {
-        setBioEnrollSuccess(true);
-        setSuccessMessage('Smart Fingerprint successfully linked to this device!');
-        await refreshBiometricStatus();
-        setTimeout(() => {
-          setShowBioModal(false);
-          setBioEnrollSuccess(false);
-        }, 1800);
-      } else {
-        setErrorMessage(result.error || 'Could not register biometric key.');
-      }
-    } catch (err: unknown) {
-      const error = err as Error;
-      setErrorMessage(error.message || 'Failed to register biometric passkey.');
-    } finally {
-      setBioLoading(false);
-    }
-  };
-
-  const handleRemoveBiometric = async () => {
-    await revokeBiometricCredential();
-    refreshBiometricStatus();
-    setSuccessMessage('Biometric fingerprint credentials removed from this device.');
-  };
-
-  const handleSignIn = async (e: React.FormEvent) => {
+  const signIn = (e: FormEvent) => {
     e.preventDefault();
-    resetMessages();
-
-    if (!identifier.trim()) {
-      setErrorMessage('Please enter your email or Nigerian phone number.');
-      return;
-    }
-
-    if (!password) {
-      setErrorMessage('Please enter your password.');
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
+    attempt(async () => {
       const { user } = await signInWithCustomerCredentials(identifier.trim(), password);
-      setSuccessMessage('Welcome back! Loading your dashboard...');
-
-      if (onAuthSuccess) {
-        onAuthSuccess(user);
-      }
-    } catch (err: unknown) {
-      const error = err as AuthError;
-      setErrorMessage(error.message || 'Failed to sign in. Please check your credentials.');
-    } finally {
-      setIsLoading(false);
-    }
+      onAuthSuccess?.(user);
+    });
   };
 
-  const handleSignUp = async (e: React.FormEvent) => {
+  const nextStep = () => {
+    if (fullName.trim().length < 3) return setError('Enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address.');
+    const result = validateNigerianPhone(phone);
+    if (!result.isValid) return setError(result.message || 'Enter a valid Nigerian phone number.');
+    setError(''); setStep(2);
+  };
+
+  const register = (e: FormEvent) => {
     e.preventDefault();
-    resetMessages();
-
-    if (!fullName.trim() || fullName.trim().length < 3) {
-      setErrorMessage('Please enter your full legal name (minimum 3 characters).');
-      return;
-    }
-
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrorMessage('Please provide a valid email address.');
-      return;
-    }
-
-    const phoneValidation = validateNigerianPhone(phone);
-    if (!phoneValidation.isValid) {
-      setErrorMessage(phoneValidation.message || 'Invalid Nigerian phone number.');
-      return;
-    }
-
-    if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters long.');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match. Please re-check.');
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const { user } = await signUpCustomer({
-        email: email.trim().toLowerCase(),
-        password,
-        fullName: fullName.trim(),
-        phone: phoneValidation.formatted,
-        state: selectedState,
-        accountTier,
+    if (step === 1) return nextStep();
+    if (password.length < 8) return setError('Use at least 8 characters.');
+    if (password !== confirm) return setError('Passwords do not match.');
+    attempt(async () => {
+      const { user, session } = await signUpCustomer({
+        email: email.trim(), password, fullName: fullName.trim(),
+        phone: validateNigerianPhone(phone).formatted, state, accountTier: 'starter',
       });
-
-      setSuccessMessage('Account created successfully! Welcome to AVENZA.');
-
-      if (bioState.hasPlatformAuthenticator && !bioState.isEnrolled) {
-        setTimeout(() => {
-          setShowBioModal(true);
-        }, 1500);
-      }
-
-      if (onAuthSuccess) {
-        onAuthSuccess(user);
-      }
-    } catch (err: unknown) {
-      const error = err as AuthError;
-      setErrorMessage(error.message || 'Unable to complete registration. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
+      if (user?.identities && user.identities.length === 0) throw new Error('An account with this email already exists. Please sign in.');
+      if (session) return onAuthSuccess?.(user);
+      setPassword(''); setConfirm(''); setStep(1); setMode('signin'); setIdentifier(email.trim());
+      setNotice('Account created. Open the confirmation link sent to your email, then sign in.');
+    });
   };
 
-  const handlePasswordReset = async (e: React.FormEvent) => {
+  const reset = (e: FormEvent) => {
     e.preventDefault();
-    resetMessages();
-
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrorMessage('Please enter a valid registered email address.');
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      await requestPasswordReset(email.trim().toLowerCase());
-      setSuccessMessage('A secure password reset link has been dispatched to your email address.');
-    } catch (err: unknown) {
-      const error = err as AuthError;
-      setErrorMessage(error.message || 'Failed to dispatch reset instructions.');
-    } finally {
-      setIsLoading(false);
-    }
+    attempt(async () => {
+      await requestPasswordReset(email);
+      setNotice('If that email has an account, a reset link is on its way.');
+    });
   };
 
-  const handleGoogleSignIn = async () => {
-    resetMessages();
-    setGoogleLoading(true);
+  const passwordField = (label: string, value: string, set: (v: string) => void, auto: string) => (
+    <Field label={label} icon={Lock}>
+      <input className={INPUT} type={show ? 'text' : 'password'} required value={value} autoComplete={auto} onChange={(e) => set(e.target.value)} />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="p-2 -mr-2 text-[#C8D1DF]">
+        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+      </button>
+    </Field>
+  );
 
-    try {
-      await signInWithGoogleOAuth();
-    } catch (err: unknown) {
-      const error = err as AuthError;
-      setErrorMessage(error.message || 'Google authentication could not be initiated.');
-      setGoogleLoading(false);
-    }
-  };
+  const submit = (label: string) => (
+    <button type="submit" disabled={busy} className="av-primary w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+      {busy ? 'Please wait…' : label}{!busy && <ArrowRight className="w-4 h-4" />}
+    </button>
+  );
 
   return (
-    <div className="relative w-full max-w-md mx-auto">
-      <div className="absolute -top-16 -left-16 w-56 h-56 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-16 -right-16 w-56 h-56 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative bg-slate-900/90 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/60 transition-all duration-300">
-        
-        {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="relative group mb-3">
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-cyan-400 rounded-2xl blur-md opacity-40 group-hover:opacity-75 transition duration-500" />
-            <div className="relative w-16 h-16 rounded-2xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center shadow-inner">
-              <img
-                src="/avenza.png"
-                alt="AVENZA Logo"
-                className="w-full h-full object-contain filter drop-shadow"
-              />
-            </div>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
-            AVENZA
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
-            Airtime, data and bill payments in one place
-          </p>
+    <div className="w-full max-w-sm mx-auto space-y-3">
+      <header className="flex items-center gap-3 px-1">
+        <img src="/avenza.png" alt="AVENZA logo" className="w-14 h-14 object-contain" />
+        <div>
+          <h1 className="text-2xl font-black tracking-wide av-silver-text">AVENZA</h1>
+          <p className="text-[11px] text-[#8996AB]">Airtime, data and bills in one place</p>
         </div>
+      </header>
 
-        {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 p-1 bg-slate-950/80 border border-slate-800/90 rounded-2xl mb-6">
-          <button
-            type="button"
-            onClick={() => handleModeChange('signin')}
-            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 ${
-              mode === 'signin'
-                ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-md font-bold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <span>Sign In</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeChange('register')}
-            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 ${
-              mode === 'register'
-                ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-md font-bold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Create Account</span>
-          </button>
-        </div>
-
-        {/* Feedback Alerts */}
-        {errorMessage && (
-          <div className="mb-5 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start gap-3 animate-fadeIn">
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-rose-200 leading-snug">{errorMessage}</p>
-          </div>
-        )}
-
-        {successMessage && (
-          <div className="mb-5 p-3.5 bg-blue-500/10 border border-blue-500/30 rounded-2xl flex items-start gap-3 animate-fadeIn">
-            <CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-blue-200 leading-snug">{successMessage}</p>
-          </div>
-        )}
-
-        {/* Biometric Sign In Card */}
-        {mode === 'signin' && bioState.isEnrolled && bioState.storedProfile && (
-          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-blue-950/40 via-slate-950 to-slate-900 border border-blue-500/30 shadow-lg relative overflow-hidden group">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-                  <Fingerprint className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-200 tracking-wide uppercase">
-                    Smart Biometric Login
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Linked: <span className="text-blue-300 font-medium">{bioState.storedProfile.email}</span>
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleRemoveBiometric}
-                title="Remove fingerprint binding"
-                className="text-slate-500 hover:text-rose-400 p-1.5 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
+      <div className="av-panel rounded-3xl p-4 space-y-3">
+        {mode !== 'forgot' && (
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#080D1A]">
+            {(['signin', 'register'] as const).map((m) => (
+              <button key={m} type="button" onClick={() => go(m)} aria-pressed={mode === m}
+                className={`py-2 rounded-lg text-xs font-bold ${mode === m ? 'av-pearl text-[#080D1A]' : 'text-[#8996AB]'}`}>
+                {m === 'signin' ? 'Sign In' : 'Create Account'}
               </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBiometricLogin}
-              disabled={bioLoading || isLoading}
-              className="w-full py-3 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98]"
-            >
-              {bioLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Scanning Sensor...</span>
-                </>
-              ) : (
-                <>
-                  <Fingerprint className="w-5 h-5 animate-pulse" />
-                  <span>Touch Fingerprint to Sign In</span>
-                </>
-              )}
-            </button>
+            ))}
           </div>
         )}
 
-        {/* Sign In Form */}
+        {error && <p role="alert" className="flex gap-2 text-xs text-rose-200 bg-rose-500/10 rounded-xl p-2.5"><AlertCircle className="w-4 h-4 shrink-0" />{error}</p>}
+        {notice && <p role="status" className="flex gap-2 text-xs text-white bg-[#287BFF]/20 rounded-xl p-2.5"><CheckCircle2 className="w-4 h-4 shrink-0 text-[#25DDF5]" />{notice}</p>}
+
         {mode === 'signin' && (
-          <form onSubmit={handleSignIn} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Email Address or Phone Number
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <User className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="name@email.com or 08012345678"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-300">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => handleModeChange('forgot')}
-                  className="text-xs text-blue-400 hover:text-blue-300 transition-colors font-medium"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your account password"
-                  className="w-full pl-10 pr-11 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-blue-500 focus:ring-blue-500"
-                />
-                <span>Remember this device</span>
-              </label>
-
-              {bioState.hasPlatformAuthenticator && !bioState.isEnrolled && (
-                <button
-                  type="button"
-                  onClick={() => setShowBioModal(true)}
-                  className="text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
-                >
-                  <Fingerprint className="w-3.5 h-3.5" />
-                  <span>Setup Biometrics</span>
-                </button>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading || googleLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Signing In...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In to Account</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        {/* Register Form */}
-        {mode === 'register' && (
-          <form onSubmit={handleSignUp} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Full Legal Name
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <User className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Ibrahim Babatunde Okafor"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@email.com"
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Nigerian Phone
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="080 1234 5678"
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  State of Residence
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <MapPin className="w-4 h-4" />
-                  </div>
-                  <select
-                    value={selectedState}
-                    onChange={(e) => setSelectedState(e.target.value as NigerianState)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all appearance-none cursor-pointer"
-                  >
-                    {NIGERIAN_STATES.map((s) => (
-                      <option key={s.value} value={s.value} className="bg-slate-900 text-slate-200">
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Account Tier
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <select
-                    value={accountTier}
-                    onChange={(e) => setAccountTier(e.target.value as AccountTier)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all appearance-none cursor-pointer"
-                  >
-                    <option value="starter" className="bg-slate-900 text-slate-200">Standard Customer</option>
-                    <option value="reseller" className="bg-slate-900 text-slate-200">VTU Reseller / Agent</option>
-                    <option value="api_partner" className="bg-slate-900 text-slate-200">API Partner</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Password (8+ chars)
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Create password"
-                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300"
-                  >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repeat password"
-                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300"
-                  >
-                    {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {password && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">Password Strength:</span>
-                  <span className={`font-semibold ${
-                    passwordStrength.score >= 4 ? 'text-blue-400' :
-                    passwordStrength.score >= 3 ? 'text-amber-400' : 'text-rose-400'
-                  }`}>
-                    {passwordStrength.label}
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5 h-1.5">
-                  {[1, 2, 3, 4].map((step) => (
-                    <div
-                      key={step}
-                      className={`rounded-full transition-all duration-300 ${
-                        passwordStrength.score >= step
-                          ? step >= 4 ? 'bg-blue-400' : step >= 3 ? 'bg-amber-400' : 'bg-rose-400'
-                          : 'bg-slate-800'
-                      }`}
-                    />
-                  ))}
-                </div>
+          <>
+            {supported && hasHint && (
+              <button type="button" onClick={passkeyLogin} disabled={busy} className="av-pearl av-press w-full rounded-2xl p-2.5 flex items-center gap-3 text-left text-[#080D1A]">
+                <BiometricSensor state={sensor} size={64} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-extrabold">{sensor === 'active' ? 'Verifying…' : sensor === 'success' ? 'Verified' : sensor === 'error' ? 'Try again' : 'Unlock with passkey'}</span>
+                  <span className="block text-[11px] text-[#4A566D]">Fingerprint, face or screen lock</span>
+                </span>
+                <ArrowRight className="w-4 h-4 ml-auto shrink-0" />
+              </button>
+            )}
+            <form onSubmit={signIn} className="space-y-3">
+              <Field label="Email or Nigerian phone number" icon={User}>
+                <input className={INPUT} required value={identifier} autoComplete="username" onChange={(e) => setIdentifier(e.target.value)} placeholder="name@email.com" />
+              </Field>
+              {passwordField('Password', password, setPassword, 'current-password')}
+              <div className="text-right"><button type="button" onClick={() => go('forgot')} className="text-xs text-[#25DDF5] py-1">Forgot password?</button></div>
+              {submit('Sign In')}
+            </form>
+            {supported && !hasHint && (
+              <div className="flex items-center justify-between text-[11px] text-[#8996AB]">
+                <span>Enable biometrics after you sign in.</span>
+                <button type="button" onClick={passkeyLogin} disabled={busy} className="flex items-center gap-1 text-[#C8D1DF] py-2"><Fingerprint className="w-3.5 h-3.5" />I have a passkey</button>
               </div>
             )}
+          </>
+        )}
 
-            <button
-              type="submit"
-              disabled={isLoading || googleLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Creating Account...</span>
-                </>
-              ) : (
-                <>
-                  <span>Complete Registration</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+        {mode === 'register' && (
+          <form onSubmit={register} noValidate className="space-y-3">
+            <div className="flex items-center gap-2 text-[11px] text-[#C8D1DF]">
+              <span>Step {step} of 2</span>
+              <span className="flex-1 h-1 rounded bg-[#080D1A] overflow-hidden"><span className="block h-full bg-gradient-to-r from-[#287BFF] to-[#25DDF5] transition-all" style={{ width: step === 1 ? '50%' : '100%' }} /></span>
+            </div>
+            {step === 1 ? (
+              <>
+                <Field label="Full name" icon={User}><input className={INPUT} value={fullName} autoComplete="name" onChange={(e) => setFullName(e.target.value)} /></Field>
+                <Field label="Email address" icon={Mail}><input className={INPUT} type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></Field>
+                <Field label="Nigerian phone number" icon={Phone}><input className={INPUT} type="tel" value={phone} autoComplete="tel" placeholder="08012345678" onChange={(e) => setPhone(e.target.value)} /></Field>
+                <Field label="State" icon={MapPin}>
+                  <select className={INPUT} value={state} onChange={(e) => setState(e.target.value as NigerianState)}>
+                    {NIGERIAN_STATES.map((s) => <option key={s.value} value={s.value} className="bg-[#102448]">{s.label}</option>)}
+                  </select>
+                </Field>
+                {submit('Continue')}
+              </>
+            ) : (
+              <>
+                {passwordField('Password (8 or more characters)', password, setPassword, 'new-password')}
+                {password && <p className="text-[11px] text-[#C8D1DF]">Strength: <b className="text-white">{strength.label}</b>. Mix capitals, numbers and symbols.</p>}
+                {passwordField('Confirm password', confirm, setConfirm, 'new-password')}
+                {submit('Create account')}
+                <button type="button" onClick={() => { setStep(1); setError(''); }} className="w-full flex items-center justify-center gap-1 text-xs text-[#8996AB] py-1"><ArrowLeft className="w-3.5 h-3.5" />Back</button>
+              </>
+            )}
           </form>
         )}
 
-        {/* Forgot Password Form */}
         {mode === 'forgot' && (
-          <form onSubmit={handlePasswordReset} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Registered Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@email.com"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Sending Instructions...</span>
-                </>
-              ) : (
-                <>
-                  <span>Send Recovery Link</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleModeChange('signin')}
-              className="w-full text-center text-xs text-slate-400 hover:text-slate-200 transition-colors py-1"
-            >
-              Return to Sign In
-            </button>
+          <form onSubmit={reset} className="space-y-3">
+            <h2 className="text-sm font-bold text-white">Reset your password</h2>
+            <Field label="Email address" icon={Mail}><input className={INPUT} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            {submit('Send reset link')}
+            <button type="button" onClick={() => go('signin')} className="w-full text-xs text-[#8996AB] py-1">Back to sign in</button>
           </form>
         )}
 
-        {/* Google Sign In */}
         {mode !== 'forgot' && (
-          <div className="mt-6 pt-5 border-t border-slate-800/80">
-            <div className="relative flex justify-center text-xs uppercase mb-4">
-              <span className="bg-slate-900 px-3 text-slate-500 font-semibold tracking-wider">
-                Or Continue With
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={googleLoading || isLoading}
-              className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-slate-700 text-slate-200 font-medium rounded-xl text-sm flex items-center justify-center gap-3 shadow-md transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
-            >
-              {googleLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
-                  <span>Connecting to Google...</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-4 h-4" viewBox="0 0 24 24">
+          <button type="button" disabled={busy} onClick={() => attempt(signInWithGoogleOAuth)} className="w-full py-2.5 rounded-xl border border-[#C8D1DF]/25 bg-white text-[#1F1F1F] text-xs font-semibold flex items-center justify-center gap-2">
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                     <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                   </svg>
-                  <span>Continue with Google</span>
-                </>
-              )}
-            </button>
-          </div>
+            Continue with Google
+          </button>
         )}
-
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-          <span>Never share your password or one-time codes</span>
-        </div>
+        {busy && <AvenzaLoader size="sm" />}
       </div>
-
-      {/* Biometric Setup Modal */}
-      {showBioModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center">
-            <button
-              type="button"
-              onClick={() => setShowBioModal(false)}
-              className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <Fingerprint className="w-8 h-8 animate-pulse" />
-            </div>
-
-            <h3 className="text-lg font-bold text-slate-100 mb-1">
-              Enable Smart Fingerprint
-            </h3>
-            <p className="text-xs text-slate-400 mb-5 leading-relaxed">
-              Unlock your AVENZA account instantly using your Android fingerprint sensor without typing your password.
-            </p>
-
-            {bioEnrollSuccess ? (
-              <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-blue-300 text-xs font-semibold flex items-center justify-center gap-2 mb-4">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Sensor successfully enrolled!</span>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={handleEnrollBiometrics}
-                  disabled={bioLoading}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
-                >
-                  {bioLoading ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Touch Fingerprint Sensor...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Fingerprint className="w-4 h-4" />
-                      <span>Scan Fingerprint Now</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowBioModal(false)}
-                  className="w-full py-2.5 text-xs text-slate-400 hover:text-slate-200 transition-colors"
-                >
-                  Maybe Later
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
-};
+}
 
 export default CustomerAuth;

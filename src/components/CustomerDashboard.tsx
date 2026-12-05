@@ -5,14 +5,9 @@ import { AvenzaLoader } from './AvenzaLoader';
 import {
   Smartphone, Wifi, Zap, Tv, GraduationCap, BookOpen, ClipboardCheck, Globe, School, Trophy,
   Droplets, Router, Plug, History, Wallet, Landmark, Users, Bookmark, Bell, Headphones,
-  Shield, ShieldCheck, Fingerprint, UserCog, Gift, Receipt, LogOut, House, LayoutGrid, Search, Trash2, Sparkles
+  Shield, ShieldCheck, Fingerprint, UserCog, Gift, Receipt, LogOut, House, LayoutGrid, Search, Sparkles
 } from 'lucide-react';
-import type { BiometricAvailability } from '../types/biometrics';
-import {
-  checkBiometricAvailability,
-  enrollBiometricCredential,
-  revokeBiometricCredential
-} from '../lib/biometrics';
+import { PasskeyManager } from './PasskeyManager';
 
 interface CustomerDashboardProps {
   user: {
@@ -101,54 +96,11 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
   useEffect(() => {
     loadData();
   }, [user.id]);
-  const [bioState, setBioState] = useState<BiometricAvailability>({
-    isSupported: false,
-    hasPlatformAuthenticator: false,
-    isEnrolled: false,
-    storedProfile: null,
-    sensorLabel: 'Sensor',
-  });
-  const [bioActionLoading, setBioActionLoading] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    refreshBiometrics();
-  }, []);
-
-  const refreshBiometrics = async () => {
-    const status = await checkBiometricAvailability();
-    setBioState(status);
-  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const handleEnrollBiometric = async () => {
-    setBioActionLoading(true);
-    const result = await enrollBiometricCredential({
-      id: user.id || 'usr_current',
-      email: user.email || 'customer@avenzsubng.com',
-      fullName: user.fullName || 'AVENZA Customer',
-      role: 'customer',
-    });
-
-    if (result.success) {
-      showToast('Smart Fingerprint sensor linked to this device successfully!');
-      await refreshBiometrics();
-    } else {
-      showToast(result.error || 'Failed to link fingerprint.');
-    }
-    setBioActionLoading(false);
-  };
-
-  const handleRevokeBiometric = async () => {
-    setBioActionLoading(true);
-    await revokeBiometricCredential(user.id);
-    await refreshBiometrics();
-    showToast('Biometric fingerprint credentials removed from this device.');
-    setBioActionLoading(false);
   };
 
   const openService = (s: Service) => (s.tab ? setActiveTab(s.tab) : showToast(`${s.name} is not available yet.`));
@@ -214,18 +166,18 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
       <main className="flex-1 max-w-lg w-full mx-auto px-4 py-4 pb-28 space-y-4">
         {activeTab === 'home' && (
           <>
-            <section className="av-card rounded-3xl p-5">
-              <div className="flex items-center justify-between text-xs text-[#C7D0E0]">
-                <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4 text-[#20DFFF]" />Available balance</span>
+            <section className="av-pearl rounded-3xl p-5 text-[#080D1A]">
+              <div className="flex items-center justify-between text-xs text-[#33405A]">
+                <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4 text-[#1648D8]" />Available balance</span>
                 <span>{dataState === 'error' ? 'Unavailable' : dataState === 'loading' ? 'Checking…' : balance === null ? 'No wallet yet' : 'Wallet'}</span>
               </div>
-              <p className="text-3xl font-extrabold text-[#F7FAFF] mt-2">{dataState === 'ready' && balance !== null ? naira(balance) : '₦ —'}</p>
+              <p className="text-3xl font-extrabold text-[#080D1A] mt-2">{dataState === 'ready' && balance !== null ? naira(balance) : '₦ —'}</p>
               <div className="flex gap-2 mt-4">
-                <button type="button" disabled className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#202B40] text-slate-400">Funding unavailable</button>
+                <button type="button" disabled className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#C8D1DF] text-[#4A566D]">Funding unavailable</button>
                 <button type="button" onClick={() => setActiveTab('history')} className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#1648D8] text-white av-press">Statement</button>
               </div>
               {dataState === 'error' && (
-                <button type="button" onClick={loadData} className="mt-3 text-xs text-[#20DFFF] underline">Couldn't load your wallet. Retry</button>
+                <button type="button" onClick={loadData} className="mt-3 text-xs text-[#1648D8] underline">Couldn't load your wallet. Retry</button>
               )}
             </section>
             <section>
@@ -281,59 +233,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
           <div className="space-y-4">
             <h2 className="text-base font-bold text-white">Security & Biometrics</h2>
 
-            <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                    <Fingerprint className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-white">Hardware Biometric Passkey</h3>
-                    <p className="text-[11px] text-slate-400">{bioState.sensorLabel}</p>
-                  </div>
-                </div>
-
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  bioState.isEnrolled
-                    ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
-                    : 'bg-slate-800 text-slate-400'
-                }`}>
-                  {bioState.isEnrolled ? 'Enrolled' : 'Not Linked'}
-                </span>
-              </div>
-
-              {bioState.isEnrolled ? (
-                <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <p className="text-xs text-slate-400">
-                    Enrolled on this device. You can sign in using your fingerprint sensor.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleRevokeBiometric}
-                    disabled={bioActionLoading}
-                    className="w-full py-2.5 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove Fingerprint from this Device</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <p className="text-xs text-slate-400">
-                    Register your Android fingerprint sensor for instant, one-touch sign in.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleEnrollBiometric}
-                    disabled={bioActionLoading}
-                    className="w-full py-2.5 px-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-md"
-                  >
-                    <Fingerprint className="w-4 h-4" />
-                    <span>{bioActionLoading ? 'Scanning Hardware Sensor...' : 'Register Fingerprint Sensor'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <PasskeyManager />
 
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
               <div className="flex items-center gap-2">
