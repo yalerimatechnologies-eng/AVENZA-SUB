@@ -24,8 +24,8 @@ export function describePasskeyError(err: unknown): string {
   const e = (err ?? {}) as { name?: string; code?: string; message?: string };
   const text = `${e.name} ${e.code} ${e.message}`;
   if (/NotAllowed|abort|cancel/i.test(text)) return 'Cancelled or timed out. You can try again or use your password.';
-  if (/passkey_disabled/.test(text)) return 'Passkeys are not switched on for AVENZA yet. Use your password.';
-  if (/webauthn_credential_not_found/.test(text)) return 'This passkey was removed or is no longer valid. Sign in with your password.';
+  if (/passkey_disabled/.test(text)) return 'Fingerprint login is not switched on for AVENZA yet. Use your password.';
+  if (/webauthn_credential_not_found/.test(text)) return 'This fingerprint login was removed or is no longer valid. Sign in with your password.';
   if (/webauthn_credential_exists/.test(text)) return 'This device already has a passkey for your account.';
   if (/too_many_passkeys/.test(text)) return 'Passkey limit reached. Remove an old one first.';
   return e.message || 'Passkey request failed.';

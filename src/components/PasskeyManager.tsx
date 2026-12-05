@@ -31,13 +31,13 @@ export function PasskeyManager() {
       <div className="flex items-center gap-3">
         <BiometricSensor state={state} />
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold">Biometric passkey</h3>
+          <h3 className="text-sm font-extrabold">Fingerprint login</h3>
           <p className="text-[11px] text-[#4A566D]">
-            {!supported ? 'This browser does not support passkeys.' : items === null ? 'Checking…' : here ? 'Active on this device.' : items.length ? 'Registered, but not set up from this browser.' : 'No passkey registered yet.'}
+            {!supported ? 'This browser does not support fingerprint login.' : items === null ? 'Checking…' : here ? 'Active on this device.' : items.length ? 'Registered, but not set up from this browser.' : 'Not set up yet. Register once.'}
           </p>
           {supported && !here && (
-            <button type="button" disabled={state === 'active'} onClick={() => run(registerPasskey, 'Passkey added.')} className="av-primary mt-2 px-4 py-2 rounded-xl text-xs font-bold">
-              Enable on this device
+            <button type="button" disabled={state === 'active'} onClick={() => run(registerPasskey, 'Fingerprint login is ready.')} className="av-primary mt-2 px-4 py-2 rounded-xl text-xs font-bold">
+              Scan and register
             </button>
           )}
         </div>
@@ -45,10 +45,10 @@ export function PasskeyManager() {
       <p role="status" className="text-[11px] mt-2 text-[#33405A]">{note}</p>
       {items?.map((p) => (
         <div key={p.id} className="flex items-center justify-between gap-2 border-t border-[#C8D1DF] py-2 text-xs">
-          <span className="truncate">{p.friendly_name || 'Passkey'} · {new Date(p.created_at).toLocaleDateString('en-NG')}</span>
+          <span className="truncate">{p.friendly_name || 'Registered device'} · {new Date(p.created_at).toLocaleDateString('en-NG')}</span>
           {confirmId === p.id ? (
             <span className="flex gap-2">
-              <button type="button" onClick={() => { setConfirmId(null); run(() => deletePasskey(p.id), 'Passkey removed.'); }} className="px-2 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Confirm</button>
+              <button type="button" onClick={() => { setConfirmId(null); run(() => deletePasskey(p.id), 'Removed.'); }} className="px-2 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Confirm</button>
               <button type="button" onClick={() => setConfirmId(null)} className="px-2 py-1.5">Keep</button>
             </span>
           ) : (

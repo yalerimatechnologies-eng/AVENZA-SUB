@@ -1,80 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { AvenzaLoader } from './AvenzaLoader';
 import {
-  Smartphone, Wifi, Zap, Tv, GraduationCap, BookOpen, ClipboardCheck, Globe, School, Trophy,
-  Droplets, Router, Plug, History, Wallet, Landmark, Users, Bookmark, Bell, Headphones,
-  Shield, ShieldCheck, Fingerprint, UserCog, Gift, Receipt, LogOut, House, LayoutGrid, Search, Sparkles
+  Smartphone, RadioTower, Zap, Tv, GraduationCap, BookOpen, ClipboardCheck, Plane, MessageSquare, Cpu,
+  Smile, PhoneCall, Store, AtSign, ArrowLeftRight, CreditCard, Users, RefreshCw, Globe, Droplets, Trophy,
+  Landmark, Bookmark, Gift, Receipt, Bell, Headphones, UserRound, Eye, EyeOff, Plus, Copy, Search,
+  ArrowLeft, ChevronRight, LogOut, Mail, History,
 } from 'lucide-react';
+import { supabase, BUSINESS_CONTACT_EMAIL } from '../lib/supabase';
 import { PasskeyManager } from './PasskeyManager';
+import { AvenzaLoader } from './AvenzaLoader';
 
 interface CustomerDashboardProps {
-  user: {
-    id?: string;
-    email?: string;
-    fullName?: string;
-    phone?: string;
-    state?: string;
-    accountTier?: string;
-    walletBalance?: number;
-  };
+  user: { id?: string; email?: string; fullName?: string; phone?: string; state?: string; accountTier?: string };
   onSignOut: () => void;
 }
 
-type TabType = 'home' | 'services' | 'history' | 'security' | 'support';
-type Category = 'Telecom' | 'Bills' | 'Education' | 'Money' | 'Account';
+type View = 'home' | 'services' | 'history' | 'profile' | 'support';
+interface Service { name: string; icon: typeof Zap; tone: string; }
 
-interface Service { name: string; icon: typeof Wallet; category: Category; tab?: TabType; }
-
-// Entries without a tab have no working integration yet and say so.
+// None of these has a provider integration yet, so each one says so when tapped.
 const SERVICES: Service[] = [
-  { name: 'Airtime', icon: Smartphone, category: 'Telecom' },
-  { name: 'Data', icon: Wifi, category: 'Telecom' },
-  { name: 'Electricity', icon: Zap, category: 'Bills' },
-  { name: 'Cable TV', icon: Tv, category: 'Bills' },
-  { name: 'WAEC', icon: GraduationCap, category: 'Education' },
-  { name: 'NECO', icon: BookOpen, category: 'Education' },
-  { name: 'JAMB', icon: ClipboardCheck, category: 'Education' },
-  { name: 'Internet', icon: Globe, category: 'Telecom' },
-  { name: 'Education', icon: School, category: 'Education' },
-  { name: 'Betting Wallet', icon: Trophy, category: 'Money' },
-  { name: 'Water', icon: Droplets, category: 'Bills' },
-  { name: 'Broadband', icon: Router, category: 'Telecom' },
-  { name: 'Utilities', icon: Plug, category: 'Bills' },
-  { name: 'History', icon: History, category: 'Account', tab: 'history' },
-  { name: 'Fund Wallet', icon: Wallet, category: 'Money' },
-  { name: 'Transfers', icon: Landmark, category: 'Money' },
-  { name: 'Beneficiaries', icon: Users, category: 'Account' },
-  { name: 'Saved', icon: Bookmark, category: 'Account' },
-  { name: 'Notifications', icon: Bell, category: 'Account' },
-  { name: 'Support', icon: Headphones, category: 'Account', tab: 'support' },
-  { name: 'Security', icon: Shield, category: 'Account', tab: 'security' },
-  { name: 'Biometrics', icon: Fingerprint, category: 'Account', tab: 'security' },
-  { name: 'Profile', icon: UserCog, category: 'Account' },
-  { name: 'Referrals', icon: Gift, category: 'Account' },
-  { name: 'Receipts', icon: Receipt, category: 'Account', tab: 'history' },
+  { name: 'Data', icon: RadioTower, tone: 'blue' },
+  { name: 'Airtime', icon: Smartphone, tone: 'cyan' },
+  { name: 'Cable TV', icon: Tv, tone: 'violet' },
+  { name: 'Electricity', icon: Zap, tone: 'gold' },
+  { name: 'Flight', icon: Plane, tone: 'blue' },
+  { name: 'Exam PIN', icon: GraduationCap, tone: 'violet' },
+  { name: 'Bulk SMS', icon: MessageSquare, tone: 'green' },
+  { name: 'E-SIM', icon: Cpu, tone: 'silver' },
+  { name: 'Buy Smile', icon: Smile, tone: 'green' },
+  { name: 'Buy Kirani', icon: PhoneCall, tone: 'violet' },
+  { name: 'Buy Ratel', icon: Store, tone: 'rose' },
+  { name: 'Buy Alpha', icon: AtSign, tone: 'cyan' },
+  { name: 'Airtime Swap', icon: ArrowLeftRight, tone: 'rose' },
+  { name: 'Virtual Card', icon: CreditCard, tone: 'blue' },
+  { name: 'Refer & Earn', icon: Users, tone: 'gold' },
+  { name: 'Currency Swap', icon: RefreshCw, tone: 'green' },
+  { name: 'WAEC', icon: BookOpen, tone: 'cyan' },
+  { name: 'NECO', icon: BookOpen, tone: 'green' },
+  { name: 'JAMB', icon: ClipboardCheck, tone: 'gold' },
+  { name: 'Internet', icon: Globe, tone: 'blue' },
+  { name: 'Water', icon: Droplets, tone: 'cyan' },
+  { name: 'Betting', icon: Trophy, tone: 'gold' },
+  { name: 'Transfers', icon: Landmark, tone: 'silver' },
+  { name: 'Beneficiaries', icon: Bookmark, tone: 'rose' },
 ];
-
-const ACCENT: Record<Category, string> = {
-  Telecom: 'text-[#20DFFF]', Bills: 'text-[#287BFF]', Education: 'text-[#C7D0E0]',
-  Money: 'text-[#7FB0FF]', Account: 'text-[#9BEFFF]',
-};
 
 interface Txn { id: string; reference: string; service_category: string; amount: number; status: string; created_at: string; }
 
 const naira = (n: number) => '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 2 });
 
-export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSignOut }) => {
+function Icon3D({ icon: Icon, tone }: { icon: typeof Zap; tone: string }) {
+  return (
+    <span className={`av-3d av-3d-${tone}`} aria-hidden="true">
+      <Icon className="w-6 h-6" strokeWidth={2.4} />
+    </span>
+  );
+}
+
+export function CustomerDashboard({ user, onSignOut }: CustomerDashboardProps) {
   const [params, setParams] = useSearchParams();
-  const requested = params.get('tab') as TabType;
-  const activeTab: TabType = ['services', 'history', 'security', 'support'].includes(requested) ? requested : 'home';
-  const setActiveTab = (tab: TabType) => setParams(tab === 'home' ? {} : { tab });
+  const requested = params.get('tab') as View;
+  const view: View = ['services', 'history', 'profile', 'support'].includes(requested) ? requested : 'home';
+  const open = (v: View) => { setParams(v === 'home' ? {} : { tab: v }); window.scrollTo(0, 0); };
+
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Category | 'All'>('All');
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('avenza_hide_balance') === '1'; } catch { return false; } });
   const [balance, setBalance] = useState<number | null>(null);
   const [txns, setTxns] = useState<Txn[]>([]);
   const [dataState, setDataState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [toast, setToast] = useState('');
 
   const loadData = async () => {
     setDataState('loading');
@@ -92,193 +87,151 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
       setDataState('error');
     }
   };
-
+  useEffect(() => { loadData(); }, [user.id]);
   useEffect(() => {
-    loadData();
-  }, [user.id]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const toggleHidden = () => {
+    setHidden(!hidden);
+    try { localStorage.setItem('avenza_hide_balance', hidden ? '0' : '1'); } catch { /* storage unavailable */ }
   };
 
-  const openService = (s: Service) => (s.tab ? setActiveTab(s.tab) : showToast(`${s.name} is not available yet.`));
-  const matches = SERVICES.filter((s) => (filter === 'All' || s.category === filter) && s.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const name = user.fullName?.split(' ')[0] || user.email?.split('@')[0] || 'there';
+  const money = hidden ? '₦ ••••' : dataState === 'ready' && balance !== null ? naira(balance) : '₦ —';
+
   const grid = (items: Service[]) => (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="grid grid-cols-4 gap-2.5">
       {items.map((s) => (
-        <button key={s.name} type="button" onClick={() => openService(s)} className="av-card av-press rounded-2xl py-3 px-1 flex flex-col items-center gap-1.5 min-w-0">
-          <s.icon className={`w-6 h-6 ${ACCENT[s.category]}`} />
-          <span className="text-[10px] leading-tight text-center">{s.name}</span>
-          {!s.tab && <span className="text-[9px] text-slate-500">Soon</span>}
+        <button key={s.name} type="button" onClick={() => setToast(`${s.name} is coming soon.`)} className="av-tile min-w-0">
+          <Icon3D icon={s.icon} tone={s.tone} />
+          <span className="text-[10px] font-semibold leading-tight text-center">{s.name}</span>
         </button>
       ))}
     </div>
   );
 
+  const transactions = (limit: number) => (
+    <div className="space-y-2">
+      {dataState === 'loading' && <AvenzaLoader size="sm" className="py-4" />}
+      {dataState === 'error' && <button type="button" onClick={loadData} className="av-tile w-full p-4 text-xs">Couldn't load your data. Tap to retry.</button>}
+      {dataState === 'ready' && !txns.length && <p className="av-tile p-5 text-xs text-[#8996AB]">No transactions yet.</p>}
+      {dataState === 'ready' && txns.slice(0, limit).map((t) => (
+        <div key={t.id} className="av-card rounded-2xl p-3 flex justify-between gap-3 text-xs">
+          <div className="min-w-0">
+            <p className="font-bold capitalize">{t.service_category.replace('_', ' ')}</p>
+            <p className="text-[#8996AB] truncate">{t.reference} · {new Date(t.created_at).toLocaleDateString('en-NG')}</p>
+          </div>
+          <div className="text-right"><p className="font-bold">{naira(Number(t.amount))}</p><p className="text-[#C8D1DF]">{t.status}</p></div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const heading = (title: string, action?: ReactNode) => (
+    <div className="flex items-center justify-between"><h2 className="text-sm font-bold">{title}</h2>{action}</div>
+  );
+  const seeAll = (v: View) => (
+    <button type="button" onClick={() => open(v)} className="flex items-center text-xs font-semibold text-[#25DDF5] py-2">See all<ChevronRight className="w-3.5 h-3.5" /></button>
+  );
+  const round = 'av-glass w-10 h-10 rounded-xl flex items-center justify-center shrink-0';
+  const row = 'av-card av-press w-full rounded-2xl p-3 flex items-center gap-3 text-sm font-semibold text-left';
+  const titles = { services: 'All services', history: 'Transactions', profile: 'My profile', support: 'Support' };
+  const results = SERVICES.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase()));
+
   return (
-    <div className="min-h-screen av-bg text-slate-100 flex flex-col">
-      {/* Top App Header */}
-      <header className="sticky top-0 z-40 bg-[#0A0F1D]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 p-1.5 flex items-center justify-center">
-            <img src="/avenza.png" alt="AVENZA" className="w-full h-full object-contain" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-base font-extrabold tracking-tight text-white">AVENZA</h1>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 uppercase">
-                {user.accountTier || 'Starter'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">{user.fullName ? `Hello, ${user.fullName.split(' ')[0]}` : user.email?.split('@')[0]}</p>
-          </div>
+    <div className="min-h-screen av-dash text-slate-100">
+      <header className="av-hero max-w-lg mx-auto rounded-b-[2rem] px-4 pb-5" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))' }}>
+        <div className="flex items-center gap-2">
+          {view === 'home' ? (
+            <button type="button" onClick={() => open('profile')} aria-label="My profile and settings" className="av-pearl w-11 h-11 rounded-full flex items-center justify-center text-[#102448] shrink-0"><UserRound className="w-6 h-6" /></button>
+          ) : (
+            <button type="button" onClick={() => open('home')} aria-label="Back to home" className={round}><ArrowLeft className="w-5 h-5" /></button>
+          )}
+          <h1 className="flex-1 min-w-0 truncate text-lg font-extrabold">{view === 'home' ? `Hello, ${name}` : titles[view]}</h1>
+          <button type="button" onClick={() => setToast('No notifications yet.')} aria-label="Notifications" className={round}><Bell className="w-5 h-5" /></button>
+          <button type="button" onClick={() => open('support')} aria-label="Support" className={round}><Headphones className="w-5 h-5" /></button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => showToast('Notifications are not available yet.')}
-            className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-cyan-400 transition-colors"
-          >
-            <Bell className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onSignOut}
-            title="Sign Out"
-            className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-rose-400 hover:bg-rose-950/40 transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
+        {view === 'home' && (
+          <>
+            <div className="grid grid-cols-2 gap-3 mt-5">
+              <div className="min-w-0">
+                <button type="button" onClick={toggleHidden} aria-pressed={hidden} className="flex items-center gap-1.5 text-xs text-[#C8D1DF]">
+                  Available balance {hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+                <p className="text-2xl font-black mt-1 truncate">{money}</p>
+              </div>
+              <div><p className="text-xs text-[#C8D1DF]">Cashback / Bonus</p><p className="text-lg font-extrabold mt-1">₦ —</p></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <button type="button" onClick={() => setToast('Wallet funding is not set up yet.')} className="av-glass rounded-xl py-3 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />Add Money</button>
+              <button type="button" onClick={() => setToast('Bonus redemption is not set up yet.')} className="av-glass rounded-xl py-3 text-xs font-bold flex items-center justify-center gap-1.5"><Gift className="w-4 h-4" />Redeem Bonus</button>
+            </div>
+            <div className="av-pearl rounded-2xl mt-3 p-3 flex items-center gap-3 text-[#080D1A]">
+              <Icon3D icon={Landmark} tone="blue" />
+              <div className="min-w-0 flex-1"><p className="text-xs font-bold">Funding account</p><p className="text-[11px] text-[#4A566D]">No account number issued yet</p></div>
+              <Copy className="w-4 h-4 text-[#8996AB]" aria-hidden="true" />
+            </div>
+          </>
+        )}
       </header>
 
-      {/* Dynamic Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm p-3.5 bg-slate-900/95 border border-cyan-500/40 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs text-cyan-200 animate-fadeIn">
-          <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
-          <span className="flex-1">{toastMessage}</span>
-        </div>
-      )}
+      {toast && <p role="status" className="av-pearl fixed bottom-6 left-4 right-4 max-w-sm mx-auto z-50 rounded-2xl p-3 text-center text-xs font-bold text-[#080D1A]">{toast}</p>}
 
-      <main className="flex-1 max-w-lg w-full mx-auto px-4 py-4 pb-28 space-y-4">
-        {activeTab === 'home' && (
+      <main className="max-w-lg mx-auto px-4 py-4 space-y-4" style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}>
+        {view === 'home' && (
           <>
-            <section className="av-pearl rounded-3xl p-5 text-[#080D1A]">
-              <div className="flex items-center justify-between text-xs text-[#33405A]">
-                <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4 text-[#1648D8]" />Available balance</span>
-                <span>{dataState === 'error' ? 'Unavailable' : dataState === 'loading' ? 'Checking…' : balance === null ? 'No wallet yet' : 'Wallet'}</span>
-              </div>
-              <p className="text-3xl font-extrabold text-[#080D1A] mt-2">{dataState === 'ready' && balance !== null ? naira(balance) : '₦ —'}</p>
-              <div className="flex gap-2 mt-4">
-                <button type="button" disabled className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#C8D1DF] text-[#4A566D]">Funding unavailable</button>
-                <button type="button" onClick={() => setActiveTab('history')} className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#1648D8] text-white av-press">Statement</button>
-              </div>
-              {dataState === 'error' && (
-                <button type="button" onClick={loadData} className="mt-3 text-xs text-[#1648D8] underline">Couldn't load your wallet. Retry</button>
-              )}
-            </section>
-            <section>
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="text-sm font-bold">Quick services</h2>
-                <button type="button" onClick={() => setActiveTab('services')} className="text-xs text-[#20DFFF] py-2">All services</button>
-              </div>
-              {grid(SERVICES.slice(0, 8))}
-            </section>
+            {heading('Quick services', seeAll('services'))}
+            {grid(SERVICES.slice(0, 16))}
+            <div className="av-card rounded-2xl p-3 flex items-center gap-3">
+              <Icon3D icon={Headphones} tone="green" />
+              <p className="flex-1 text-xs text-[#C8D1DF]">Need help? Contact AVENZA support.</p>
+              <button type="button" onClick={() => open('support')} className="av-primary rounded-xl px-3 py-2.5 text-xs font-bold">Contact</button>
+            </div>
+            {heading('Recent transactions', seeAll('history'))}
+            {transactions(3)}
           </>
         )}
 
-        {activeTab === 'services' && (
-          <section className="space-y-3">
-            <h2 className="text-base font-bold">All services</h2>
-            <label className="av-card rounded-xl flex items-center gap-2 px-3">
-              <Search className="w-4 h-4 text-slate-400" />
+        {view === 'services' && (
+          <>
+            <label className="av-field rounded-xl flex items-center gap-2 px-3">
+              <Search className="w-4 h-4 text-[#8996AB]" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search services" aria-label="Search services" className="flex-1 bg-transparent py-3 text-sm outline-none" />
             </label>
-            <div className="flex flex-wrap gap-2">
-              {(['All', 'Telecom', 'Bills', 'Education', 'Money', 'Account'] as const).map((c) => (
-                <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c}
-                  className={`px-3 py-1.5 rounded-full text-xs border ${filter === c ? 'bg-[#1648D8] border-[#287BFF] text-white' : 'border-[#202B40] text-[#C7D0E0]'}`}>{c}</button>
-              ))}
-            </div>
-            {matches.length ? grid(matches) : <p className="text-xs text-slate-400 py-6 text-center">No service matches your search.</p>}
-          </section>
+            {results.length ? grid(results) : <p className="text-xs text-center text-[#8996AB] py-6">No service matches your search.</p>}
+          </>
         )}
 
-        {activeTab === 'history' && (
-          <section className="space-y-2">
-            <h2 className="text-base font-bold">Transaction history</h2>
-            {dataState === 'loading' && <AvenzaLoader size="sm" className="py-6" />}
-            {dataState === 'error' && <button type="button" onClick={loadData} className="av-card rounded-2xl p-4 w-full text-xs">Couldn't load transactions. Tap to retry.</button>}
-            {dataState === 'ready' && !txns.length && <p className="av-card rounded-2xl p-6 text-center text-xs text-slate-400">No transactions yet.</p>}
-            {dataState === 'ready' && txns.map((t) => (
-              <div key={t.id} className="av-card rounded-2xl p-3.5 flex justify-between gap-3 text-xs">
-                <div className="min-w-0">
-                  <p className="font-bold capitalize">{t.service_category.replace('_', ' ')}</p>
-                  <p className="text-slate-400 truncate">{t.reference} · {new Date(t.created_at).toLocaleDateString('en-NG')}</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold">{naira(Number(t.amount))}</p>
-                  <p className="text-[#C7D0E0]">{t.status}</p>
-                </div>
+        {view === 'history' && transactions(20)}
+
+        {view === 'profile' && (
+          <>
+            <section className="av-card rounded-3xl p-4 flex items-center gap-3">
+              <Icon3D icon={UserRound} tone="silver" />
+              <div className="min-w-0 text-xs text-[#C8D1DF]">
+                <p className="text-sm font-bold text-white">{user.fullName || name}</p>
+                <p className="truncate">{user.email}</p>
+                <p>{[user.phone, user.state].filter(Boolean).join(' · ')}</p>
               </div>
-            ))}
-          </section>
-        )}
-
-        {/* TAB 4: SECURITY & BIOMETRIC SETTINGS */}
-        {activeTab === 'security' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-bold text-white">Security & Biometrics</h2>
-
+            </section>
             <PasskeyManager />
-
-            <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-blue-400" />
-                <h3 className="text-xs font-bold text-white">Security Credentials</h3>
-              </div>
-              <div className="text-xs text-slate-400 space-y-1">
-                <p>Email: <span className="text-slate-200 font-mono">{user.email}</span></p>
-                <p>Account Type: <span className="text-cyan-400 uppercase font-semibold">{user.accountTier || 'Standard'}</span></p>
-              </div>
-            </div>
-          </div>
+            <button type="button" onClick={() => open('history')} className={row}><History className="w-5 h-5 text-[#25DDF5]" />Transaction history</button>
+            <button type="button" onClick={() => open('history')} className={row}><Receipt className="w-5 h-5 text-[#25DDF5]" />Receipts and references</button>
+            <button type="button" onClick={() => open('support')} className={row}><Headphones className="w-5 h-5 text-[#25DDF5]" />Help and support</button>
+            <button type="button" onClick={onSignOut} className={`${row} text-rose-300`}><LogOut className="w-5 h-5" />Sign out</button>
+          </>
         )}
 
-        {/* TAB 5: SUPPORT */}
-        {activeTab === 'support' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-bold text-white">Help & Customer Support</h2>
-            <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-              <div className="flex items-center gap-3">
-                <Headphones className="w-8 h-8 text-cyan-400" />
-                <div>
-                  <h3 className="text-sm font-bold text-white">AVENZA Care Desk</h3>
-                  <p className="text-xs text-slate-400">Direct response from our engineering and support team</p>
-                </div>
-              </div>
-              <div className="text-xs text-slate-300 space-y-2 pt-2 border-t border-slate-800 font-mono">
-                <p>Email: companinyalerima@gmail.com</p>
-                <p>Location: Nigeria (National Coverage)</p>
-              </div>
-            </div>
-          </div>
+        {view === 'support' && (
+          <a href={`mailto:${BUSINESS_CONTACT_EMAIL}`} className={row}><Mail className="w-5 h-5 text-[#25DDF5]" /><span className="min-w-0 break-all">{BUSINESS_CONTACT_EMAIL}</span></a>
         )}
       </main>
-
-      <nav className="fixed bottom-0 inset-x-0 z-40 max-w-lg mx-auto bg-[#0A101F]/95 border-t border-[#202B40] px-2 pt-2 av-safe-bottom flex justify-around">
-        {([['home', 'Home', House], ['services', 'Services', LayoutGrid], ['history', 'History', History], ['security', 'Security', Shield], ['support', 'Support', Headphones]] as const).map(([id, label, Icon]) => (
-          <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}
-            className={`flex flex-col items-center gap-1 px-3 py-1.5 text-[10px] ${activeTab === id ? 'text-[#20DFFF] font-bold' : 'text-slate-500'}`}>
-            <Icon className="w-5 h-5" />{label}
-          </button>
-        ))}
-      </nav>
     </div>
   );
-};
+}
 
 export default CustomerDashboard;

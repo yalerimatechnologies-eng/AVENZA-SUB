@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, MapPin, Phone, User, Fingerprint } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, MapPin, Phone, User } from 'lucide-react';
 import { NIGERIAN_STATES, validateNigerianPhone, evaluatePasswordStrength, type NigerianState } from '../types/auth';
 import { signInWithCustomerCredentials, signUpCustomer, requestPasswordReset, signInWithGoogleOAuth } from '../lib/auth-service';
 import { describePasskeyError, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
@@ -154,16 +154,6 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
 
         {mode === 'signin' && (
           <>
-            {supported && hasHint && (
-              <button type="button" onClick={passkeyLogin} disabled={busy} className="av-pearl av-press w-full rounded-2xl p-2.5 flex items-center gap-3 text-left text-[#080D1A]">
-                <BiometricSensor state={sensor} size={64} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-extrabold">{sensor === 'active' ? 'Verifying…' : sensor === 'success' ? 'Verified' : sensor === 'error' ? 'Try again' : 'Unlock with passkey'}</span>
-                  <span className="block text-[11px] text-[#4A566D]">Fingerprint, face or screen lock</span>
-                </span>
-                <ArrowRight className="w-4 h-4 ml-auto shrink-0" />
-              </button>
-            )}
             <form onSubmit={signIn} className="space-y-3">
               <Field label="Email or Nigerian phone number" icon={User}>
                 <input className={INPUT} required value={identifier} autoComplete="username" onChange={(e) => setIdentifier(e.target.value)} placeholder="name@email.com" />
@@ -172,12 +162,6 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
               <div className="text-right"><button type="button" onClick={() => go('forgot')} className="text-xs text-[#25DDF5] py-1">Forgot password?</button></div>
               {submit('Sign In')}
             </form>
-            {supported && !hasHint && (
-              <div className="flex items-center justify-between text-[11px] text-[#8996AB]">
-                <span>Enable biometrics after you sign in.</span>
-                <button type="button" onClick={passkeyLogin} disabled={busy} className="flex items-center gap-1 text-[#C8D1DF] py-2"><Fingerprint className="w-3.5 h-3.5" />I have a passkey</button>
-              </div>
-            )}
           </>
         )}
 
@@ -231,7 +215,16 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
             Continue with Google
           </button>
         )}
-        {busy && <AvenzaLoader size="sm" />}
+        {mode === 'signin' && (
+          <div className="flex flex-col items-center gap-1 pt-2 border-t border-[#C8D1DF]/15">
+            <button type="button" onClick={passkeyLogin} disabled={busy || !supported} aria-label="Sign in with fingerprint" className="av-scan av-press disabled:opacity-40">
+              <BiometricSensor state={sensor} size={92} />
+            </button>
+            <p className="text-xs font-bold text-white">{!supported ? 'Fingerprint not available in this browser' : sensor === 'active' ? 'Place your finger on the sensor' : sensor === 'success' ? 'Verified' : sensor === 'error' ? 'Not verified. Tap to try again' : 'Tap to sign in with fingerprint'}</p>
+            {supported && !hasHint && <p className="text-[11px] text-[#8996AB] text-center">First time? Sign in, tap your profile icon and enable it once.</p>}
+          </div>
+        )}
+        {busy && sensor !== 'active' && <AvenzaLoader size="sm" />}
       </div>
     </div>
   );
