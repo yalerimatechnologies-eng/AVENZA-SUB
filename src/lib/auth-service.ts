@@ -14,7 +14,6 @@ export interface SignUpCustomerData {
   phone: string;
   state: NigerianState;
   accountTier: AccountTier;
-  transactionPin: string;
 }
 
 export interface AuthResponse {

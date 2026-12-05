@@ -1,22 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { AvenzaLoader } from './AvenzaLoader';
 import {
-  Smartphone,
-  Wifi,
-  Zap,
-  Tv,
-  GraduationCap,
-  History,
-  Shield,
-  LogOut,
-  Fingerprint,
-  ChevronRight,
-  Headphones,
-  Bell,
-  Sparkles,
-  Wallet,
-  ShieldCheck,
-  CreditCard,
-  Trash2
+  Smartphone, Wifi, Zap, Tv, GraduationCap, BookOpen, ClipboardCheck, Globe, School, Trophy,
+  Droplets, Router, Plug, History, Wallet, Landmark, Users, Bookmark, Bell, Headphones,
+  Shield, ShieldCheck, Fingerprint, UserCog, Gift, Receipt, LogOut, House, LayoutGrid, Search, Trash2, Sparkles
 } from 'lucide-react';
 import type { BiometricAvailability } from '../types/biometrics';
 import {
@@ -39,9 +28,79 @@ interface CustomerDashboardProps {
 }
 
 type TabType = 'home' | 'services' | 'history' | 'security' | 'support';
+type Category = 'Telecom' | 'Bills' | 'Education' | 'Money' | 'Account';
+
+interface Service { name: string; icon: typeof Wallet; category: Category; tab?: TabType; }
+
+// Entries without a tab have no working integration yet and say so.
+const SERVICES: Service[] = [
+  { name: 'Airtime', icon: Smartphone, category: 'Telecom' },
+  { name: 'Data', icon: Wifi, category: 'Telecom' },
+  { name: 'Electricity', icon: Zap, category: 'Bills' },
+  { name: 'Cable TV', icon: Tv, category: 'Bills' },
+  { name: 'WAEC', icon: GraduationCap, category: 'Education' },
+  { name: 'NECO', icon: BookOpen, category: 'Education' },
+  { name: 'JAMB', icon: ClipboardCheck, category: 'Education' },
+  { name: 'Internet', icon: Globe, category: 'Telecom' },
+  { name: 'Education', icon: School, category: 'Education' },
+  { name: 'Betting Wallet', icon: Trophy, category: 'Money' },
+  { name: 'Water', icon: Droplets, category: 'Bills' },
+  { name: 'Broadband', icon: Router, category: 'Telecom' },
+  { name: 'Utilities', icon: Plug, category: 'Bills' },
+  { name: 'History', icon: History, category: 'Account', tab: 'history' },
+  { name: 'Fund Wallet', icon: Wallet, category: 'Money' },
+  { name: 'Transfers', icon: Landmark, category: 'Money' },
+  { name: 'Beneficiaries', icon: Users, category: 'Account' },
+  { name: 'Saved', icon: Bookmark, category: 'Account' },
+  { name: 'Notifications', icon: Bell, category: 'Account' },
+  { name: 'Support', icon: Headphones, category: 'Account', tab: 'support' },
+  { name: 'Security', icon: Shield, category: 'Account', tab: 'security' },
+  { name: 'Biometrics', icon: Fingerprint, category: 'Account', tab: 'security' },
+  { name: 'Profile', icon: UserCog, category: 'Account' },
+  { name: 'Referrals', icon: Gift, category: 'Account' },
+  { name: 'Receipts', icon: Receipt, category: 'Account', tab: 'history' },
+];
+
+const ACCENT: Record<Category, string> = {
+  Telecom: 'text-[#20DFFF]', Bills: 'text-[#287BFF]', Education: 'text-[#C7D0E0]',
+  Money: 'text-[#7FB0FF]', Account: 'text-[#9BEFFF]',
+};
+
+interface Txn { id: string; reference: string; service_category: string; amount: number; status: string; created_at: string; }
+
+const naira = (n: number) => '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 2 });
 
 export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSignOut }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab') as TabType;
+  const activeTab: TabType = ['services', 'history', 'security', 'support'].includes(requested) ? requested : 'home';
+  const setActiveTab = (tab: TabType) => setParams(tab === 'home' ? {} : { tab });
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Category | 'All'>('All');
+  const [balance, setBalance] = useState<number | null>(null);
+  const [txns, setTxns] = useState<Txn[]>([]);
+  const [dataState, setDataState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  const loadData = async () => {
+    setDataState('loading');
+    try {
+      const [profile, history] = await Promise.all([
+        supabase.from('profiles').select('wallet_balance').eq('id', user.id).maybeSingle(),
+        supabase.from('transactions').select('id,reference,service_category,amount,status,created_at')
+          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+      ]);
+      if (profile.error || history.error) throw new Error('load failed');
+      setBalance(profile.data ? Number(profile.data.wallet_balance) : null);
+      setTxns((history.data ?? []) as Txn[]);
+      setDataState('ready');
+    } catch {
+      setDataState('error');
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [user.id]);
   const [bioState, setBioState] = useState<BiometricAvailability>({
     isSupported: false,
     hasPlatformAuthenticator: false,
@@ -92,8 +151,22 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
     setBioActionLoading(false);
   };
 
+  const openService = (s: Service) => (s.tab ? setActiveTab(s.tab) : showToast(`${s.name} is not available yet.`));
+  const matches = SERVICES.filter((s) => (filter === 'All' || s.category === filter) && s.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const grid = (items: Service[]) => (
+    <div className="grid grid-cols-4 gap-2">
+      {items.map((s) => (
+        <button key={s.name} type="button" onClick={() => openService(s)} className="av-card av-press rounded-2xl py-3 px-1 flex flex-col items-center gap-1.5 min-w-0">
+          <s.icon className={`w-6 h-6 ${ACCENT[s.category]}`} />
+          <span className="text-[10px] leading-tight text-center">{s.name}</span>
+          {!s.tab && <span className="text-[9px] text-slate-500">Soon</span>}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col justify-between pb-24">
+    <div className="min-h-screen av-bg text-slate-100 flex flex-col">
       {/* Top App Header */}
       <header className="sticky top-0 z-40 bg-[#0A0F1D]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -107,14 +180,14 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
                 {user.accountTier || 'Starter'}
               </span>
             </div>
-            <p className="text-xs text-slate-400">{user.fullName || user.email}</p>
+            <p className="text-xs text-slate-400">{user.fullName ? `Hello, ${user.fullName.split(' ')[0]}` : user.email?.split('@')[0]}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => showToast('No new notifications')}
+            onClick={() => showToast('Notifications are not available yet.')}
             className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-cyan-400 transition-colors"
           >
             <Bell className="w-4 h-4" />
@@ -138,213 +211,69 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-lg w-full mx-auto px-4 py-5 space-y-5">
-        
-        {/* TAB 1: HOME */}
+      <main className="flex-1 max-w-lg w-full mx-auto px-4 py-4 pb-28 space-y-4">
         {activeTab === 'home' && (
           <>
-            {/* Wallet & Balance Card */}
-            <div className="relative rounded-3xl p-6 bg-gradient-to-br from-[#0B1528] via-[#0E1D38] to-[#08101E] border border-cyan-500/20 shadow-xl overflow-hidden group">
-              <div className="absolute top-0 right-0 w-44 h-44 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-              
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Wallet className="w-3.5 h-3.5 text-cyan-400" />
-                  Primary Wallet Balance
-                </span>
-                <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">
-                  Active
-                </span>
+            <section className="av-card rounded-3xl p-5">
+              <div className="flex items-center justify-between text-xs text-[#C7D0E0]">
+                <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4 text-[#20DFFF]" />Available balance</span>
+                <span>{dataState === 'error' ? 'Unavailable' : dataState === 'loading' ? 'Checking…' : balance === null ? 'No wallet yet' : 'Wallet'}</span>
               </div>
-
-              <div className="mb-4">
-                <div className="text-3xl font-extrabold text-white tracking-tight flex items-baseline gap-1">
-                  <span className="text-xl text-cyan-400 font-mono">₦</span>
-                  <span>{(user.walletBalance || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1">Ready for airtime, data and utility settlements</p>
+              <p className="text-3xl font-extrabold text-[#F7FAFF] mt-2">{dataState === 'ready' && balance !== null ? naira(balance) : '₦ —'}</p>
+              <div className="flex gap-2 mt-4">
+                <button type="button" disabled className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#202B40] text-slate-400">Funding unavailable</button>
+                <button type="button" onClick={() => setActiveTab('history')} className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#1648D8] text-white av-press">Statement</button>
               </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80">
-                <button
-                  type="button"
-                  onClick={() => showToast('Fund Wallet: Automated Virtual Accounts awaiting live bank partner.')}
-                  className="py-2.5 px-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Fund Wallet</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('history')}
-                  className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <History className="w-3.5 h-3.5" />
-                  <span>Statement</span>
-                </button>
+              {dataState === 'error' && (
+                <button type="button" onClick={loadData} className="mt-3 text-xs text-[#20DFFF] underline">Couldn't load your wallet. Retry</button>
+              )}
+            </section>
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-bold">Quick services</h2>
+                <button type="button" onClick={() => setActiveTab('services')} className="text-xs text-[#20DFFF] py-2">All services</button>
               </div>
-            </div>
-
-            {/* Quick Digital Services Grid */}
-            <div>
-              <div className="flex items-center justify-between mb-3 px-1">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Digital Services</h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('services')}
-                  className="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1"
-                >
-                  <span>View All</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  onClick={() => showToast('Airtime VTU: Selected provider integration configured.')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-2 group-hover:scale-110 transition-transform">
-                    <Smartphone className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Airtime</span>
-                  <span className="text-[10px] text-slate-500">Instant VTU</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => showToast('Mobile Data: SME & Direct bundles configured.')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-2 group-hover:scale-110 transition-transform">
-                    <Wifi className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Data Bundle</span>
-                  <span className="text-[10px] text-slate-500">All Networks</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => showToast('Electricity: Token dispenser configured.')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 group-hover:scale-110 transition-transform">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Electricity</span>
-                  <span className="text-[10px] text-slate-500">Tokens</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => showToast('Cable TV: DStv, GOtv & StarTimes configured.')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mb-2 group-hover:scale-110 transition-transform">
-                    <Tv className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Cable TV</span>
-                  <span className="text-[10px] text-slate-500">Recharge</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => showToast('Exam PINs: WAEC, NECO & JAMB configured.')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-2 group-hover:scale-110 transition-transform">
-                    <GraduationCap className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Exam PINs</span>
-                  <span className="text-[10px] text-slate-500">WAEC / NECO</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('security')}
-                  className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-cyan-500/40 transition-all group active:scale-95"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-2 group-hover:scale-110 transition-transform">
-                    <Fingerprint className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-200">Biometrics</span>
-                  <span className="text-[10px] text-slate-500">{bioState.isEnrolled ? 'Active' : 'Setup'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Biometric Status Banner */}
-            {bioState.hasPlatformAuthenticator && !bioState.isEnrolled && (
-              <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-                    <Fingerprint className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-white">Enable Fingerprint Login</h3>
-                    <p className="text-[11px] text-slate-400">Touch your sensor to sign in next time</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleEnrollBiometric}
-                  disabled={bioActionLoading}
-                  className="py-1.5 px-3 bg-cyan-500 text-slate-950 font-bold rounded-lg text-xs hover:bg-cyan-400 transition-all shrink-0"
-                >
-                  {bioActionLoading ? 'Scanning...' : 'Enable'}
-                </button>
-              </div>
-            )}
+              {grid(SERVICES.slice(0, 8))}
+            </section>
           </>
         )}
 
-        {/* TAB 2: SERVICES CATALOGUE */}
         {activeTab === 'services' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-bold text-white">All Digital Services</h2>
-            
-            <div className="space-y-2.5">
-              {[
-                { title: 'MTN, Airtel, Glo & 9mobile Airtime', desc: 'Instant VTU top-up with 2% - 4% discount', status: 'Live Ready' },
-                { title: 'SME & Corporate Data Plans', desc: '1GB up to 100GB monthly & daily packages', status: 'Live Ready' },
-                { title: 'Electricity DisCo Pre-paid Tokens', desc: 'IKEDC, EKEDC, AEDC, IBEDC, PHED, KEDCO', status: 'Live Ready' },
-                { title: 'Cable Television Subscriptions', desc: 'DStv, GOtv, StarTimes & Showmax monthly billing', status: 'Live Ready' },
-                { title: 'WAEC Scratch Card Tokens', desc: 'Instant result checker e-PIN delivery', status: 'Live Ready' },
-                { title: 'NECO & NABTEB Tokens', desc: 'Examination registration and validation PINs', status: 'Live Ready' },
-                { title: 'JAMB Direct e-Facility', desc: 'UTME profile and mock PIN dispenser', status: 'Awaiting API Partner' },
-              ].map((svc, i) => (
-                <div key={i} className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-200">{svc.title}</h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{svc.desc}</p>
-                  </div>
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                    svc.status === 'Live Ready'
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                  }`}>
-                    {svc.status}
-                  </span>
-                </div>
+          <section className="space-y-3">
+            <h2 className="text-base font-bold">All services</h2>
+            <label className="av-card rounded-xl flex items-center gap-2 px-3">
+              <Search className="w-4 h-4 text-slate-400" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search services" aria-label="Search services" className="flex-1 bg-transparent py-3 text-sm outline-none" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(['All', 'Telecom', 'Bills', 'Education', 'Money', 'Account'] as const).map((c) => (
+                <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c}
+                  className={`px-3 py-1.5 rounded-full text-xs border ${filter === c ? 'bg-[#1648D8] border-[#287BFF] text-white' : 'border-[#202B40] text-[#C7D0E0]'}`}>{c}</button>
               ))}
             </div>
-          </div>
+            {matches.length ? grid(matches) : <p className="text-xs text-slate-400 py-6 text-center">No service matches your search.</p>}
+          </section>
         )}
 
-        {/* TAB 3: TRANSACTION HISTORY */}
         {activeTab === 'history' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-bold text-white">Transaction History</h2>
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 text-center">
-              <History className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-              <h3 className="text-sm font-bold text-slate-300">No Transactions Yet</h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                Your purchase receipts, airtime top-ups and token records will appear here in real-time.
-              </p>
-            </div>
-          </div>
+          <section className="space-y-2">
+            <h2 className="text-base font-bold">Transaction history</h2>
+            {dataState === 'loading' && <AvenzaLoader size="sm" className="py-6" />}
+            {dataState === 'error' && <button type="button" onClick={loadData} className="av-card rounded-2xl p-4 w-full text-xs">Couldn't load transactions. Tap to retry.</button>}
+            {dataState === 'ready' && !txns.length && <p className="av-card rounded-2xl p-6 text-center text-xs text-slate-400">No transactions yet.</p>}
+            {dataState === 'ready' && txns.map((t) => (
+              <div key={t.id} className="av-card rounded-2xl p-3.5 flex justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold capitalize">{t.service_category.replace('_', ' ')}</p>
+                  <p className="text-slate-400 truncate">{t.reference} · {new Date(t.created_at).toLocaleDateString('en-NG')}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold">{naira(Number(t.amount))}</p>
+                  <p className="text-[#C7D0E0]">{t.status}</p>
+                </div>
+              </div>
+            ))}
+          </section>
         )}
 
         {/* TAB 4: SECURITY & BIOMETRIC SETTINGS */}
@@ -366,7 +295,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
 
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   bioState.isEnrolled
-                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                    ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
                     : 'bg-slate-800 text-slate-400'
                 }`}>
                   {bioState.isEnrolled ? 'Enrolled' : 'Not Linked'}
@@ -408,13 +337,12 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
 
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-blue-400" />
                 <h3 className="text-xs font-bold text-white">Security Credentials</h3>
               </div>
               <div className="text-xs text-slate-400 space-y-1">
                 <p>Email: <span className="text-slate-200 font-mono">{user.email}</span></p>
                 <p>Account Type: <span className="text-cyan-400 uppercase font-semibold">{user.accountTier || 'Standard'}</span></p>
-                <p>Transaction PIN: <span className="text-emerald-400 font-medium">Configured (4-Digit)</span></p>
               </div>
             </div>
           </div>
@@ -441,33 +369,13 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onSi
         )}
       </main>
 
-      {/* Thumb-Friendly Mobile Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#0A0F1D]/95 backdrop-blur-xl border-t border-slate-800/90 px-2 py-2 flex items-center justify-around max-w-lg mx-auto">
-        {[
-          { id: 'home', label: 'Home', icon: Wallet },
-          { id: 'services', label: 'Services', icon: Wifi },
-          { id: 'history', label: 'History', icon: History },
-          { id: 'security', label: 'Security', icon: Shield },
-          { id: 'support', label: 'Support', icon: Headphones },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as TabType)}
-              className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-xl transition-all duration-200 ${
-                isActive
-                  ? 'text-cyan-400 font-bold scale-105'
-                  : 'text-slate-500 hover:text-slate-300 font-medium'
-              }`}
-            >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
-              <span className="text-[10px] mt-1">{tab.label}</span>
-            </button>
-          );
-        })}
+      <nav className="fixed bottom-0 inset-x-0 z-40 max-w-lg mx-auto bg-[#0A101F]/95 border-t border-[#202B40] px-2 pt-2 av-safe-bottom flex justify-around">
+        {([['home', 'Home', House], ['services', 'Services', LayoutGrid], ['history', 'History', History], ['security', 'Security', Shield], ['support', 'Support', Headphones]] as const).map(([id, label, Icon]) => (
+          <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}
+            className={`flex flex-col items-center gap-1 px-3 py-1.5 text-[10px] ${activeTab === id ? 'text-[#20DFFF] font-bold' : 'text-slate-500'}`}>
+            <Icon className="w-5 h-5" />{label}
+          </button>
+        ))}
       </nav>
     </div>
   );

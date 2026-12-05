@@ -19,6 +19,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 export function isAuthorizedSuperAdmin(user: { email?: string; app_metadata?: Record<string, unknown>; user_metadata?: Record<string, unknown> } | null): boolean {
   if (!user) return false;
   const emailMatch = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-  const roleMatch = user.app_metadata?.role === 'super_admin' || user.user_metadata?.role === 'super_admin';
+  const roleMatch = user.app_metadata?.role === 'super_admin';
   return Boolean(emailMatch || roleMatch);
 }

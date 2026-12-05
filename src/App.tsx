@@ -76,7 +76,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col justify-center">
+    <div className="min-h-screen av-bg text-slate-100 flex flex-col justify-center">
       <Routes>
         {/* Dedicated Super Administrator Route */}
         <Route

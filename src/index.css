@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: dark;
-  --bg-primary: #060D1D;
+  --bg-primary: #070B16;
 }
 
 body {
@@ -33,3 +33,34 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* AVENZA layered background */
+.av-bg {
+  background:
+    radial-gradient(60% 40% at 85% 0%, rgba(40, 123, 255, 0.18), transparent 70%),
+    radial-gradient(50% 35% at 0% 100%, rgba(32, 223, 255, 0.10), transparent 70%),
+    repeating-radial-gradient(circle at 100% 0%, transparent 0 63px, rgba(199, 208, 224, 0.035) 63px 64px),
+    #070B16;
+}
+.av-card {
+  background: linear-gradient(160deg, #202B40 0%, #0D1424 100%);
+  border: 1px solid rgba(199, 208, 224, 0.14);
+  box-shadow: 0 10px 22px -14px #000, inset 0 1px 0 rgba(247, 250, 255, 0.09);
+}
+.av-press { transition: transform 120ms ease, border-color 120ms ease; }
+.av-press:active { transform: scale(0.96); }
+.av-press:hover { border-color: rgba(32, 223, 255, 0.45); }
+.av-safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+
+/* Loader */
+.av-ring { stroke-dasharray: 100; animation: av-draw 0.9s ease-out both; }
+.av-orbit { transform-origin: 50px 50px; animation: av-spin 1.1s linear infinite; }
+.av-logo { animation: av-in 0.5s ease-out both; }
+.av-sweep { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(32, 223, 255, 0.35) 50%, transparent 65%); transform: translateX(-100%); animation: av-sweep 1.8s ease-in-out infinite; }
+.av-bar { width: 7rem; height: 3px; overflow: hidden; border-radius: 9px; background: #202B40; }
+.av-bar span { display: block; width: 40%; height: 100%; background: linear-gradient(90deg, #1648D8, #20DFFF); animation: av-slide 1.2s ease-in-out infinite; }
+@keyframes av-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes av-spin { to { transform: rotate(360deg); } }
+@keyframes av-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@keyframes av-sweep { 60%, 100% { transform: translateX(100%); } }
+@keyframes av-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

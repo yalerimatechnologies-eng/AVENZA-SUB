@@ -7,7 +7,6 @@ import {
   User,
   Phone,
   MapPin,
-  KeyRound,
   Fingerprint,
   ArrowRight,
   ShieldCheck,
@@ -82,7 +81,6 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
   const [phone, setPhone] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
-  const [transactionPin, setTransactionPin] = useState<string>('');
   const [selectedState, setSelectedState] = useState<NigerianState>('Lagos');
   const [accountTier, setAccountTier] = useState<AccountTier>('starter');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -246,11 +244,6 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
       return;
     }
 
-    if (!/^\d{4}$/.test(transactionPin)) {
-      setErrorMessage('Please set a secure 4-digit transaction PIN (digits only).');
-      return;
-    }
-
     setIsLoading(true);
 
     try {
@@ -261,7 +254,6 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
         phone: phoneValidation.formatted,
         state: selectedState,
         accountTier,
-        transactionPin,
       });
 
       setSuccessMessage('Account created successfully! Welcome to AVENZA.');
@@ -320,7 +312,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
 
   return (
     <div className="relative w-full max-w-md mx-auto">
-      <div className="absolute -top-16 -left-16 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-16 -left-16 w-56 h-56 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-16 -right-16 w-56 h-56 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative bg-slate-900/90 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/60 transition-all duration-300">
@@ -328,7 +320,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-6">
           <div className="relative group mb-3">
-            <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 to-teal-400 rounded-2xl blur-md opacity-40 group-hover:opacity-75 transition duration-500" />
+            <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-cyan-400 rounded-2xl blur-md opacity-40 group-hover:opacity-75 transition duration-500" />
             <div className="relative w-16 h-16 rounded-2xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center shadow-inner">
               <img
                 src="/avenza.png"
@@ -341,7 +333,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             AVENZA
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
-            Nigeria's Premier Digital Services & Bill Payment Hub
+            Airtime, data and bill payments in one place
           </p>
         </div>
 
@@ -352,7 +344,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             onClick={() => handleModeChange('signin')}
             className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 ${
               mode === 'signin'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md font-bold'
+                ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-md font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -363,7 +355,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             onClick={() => handleModeChange('register')}
             className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 ${
               mode === 'register'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md font-bold'
+                ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-md font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -381,18 +373,18 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
         )}
 
         {successMessage && (
-          <div className="mb-5 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-start gap-3 animate-fadeIn">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-emerald-200 leading-snug">{successMessage}</p>
+          <div className="mb-5 p-3.5 bg-blue-500/10 border border-blue-500/30 rounded-2xl flex items-start gap-3 animate-fadeIn">
+            <CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-blue-200 leading-snug">{successMessage}</p>
           </div>
         )}
 
         {/* Biometric Sign In Card */}
         {mode === 'signin' && bioState.isEnrolled && bioState.storedProfile && (
-          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-emerald-950/40 via-slate-950 to-slate-900 border border-emerald-500/30 shadow-lg relative overflow-hidden group">
+          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-blue-950/40 via-slate-950 to-slate-900 border border-blue-500/30 shadow-lg relative overflow-hidden group">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
                   <Fingerprint className="w-4 h-4" />
                 </div>
                 <div>
@@ -400,7 +392,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                     Smart Biometric Login
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Linked: <span className="text-emerald-300 font-medium">{bioState.storedProfile.email}</span>
+                    Linked: <span className="text-blue-300 font-medium">{bioState.storedProfile.email}</span>
                   </p>
                 </div>
               </div>
@@ -418,11 +410,11 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
               type="button"
               onClick={handleBiometricLogin}
               disabled={bioLoading || isLoading}
-              className="w-full py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-200 active:scale-[0.98]"
+              className="w-full py-3 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98]"
             >
               {bioLoading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Scanning Sensor...</span>
                 </>
               ) : (
@@ -452,7 +444,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="name@email.com or 08012345678"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                 />
               </div>
             </div>
@@ -465,7 +457,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                 <button
                   type="button"
                   onClick={() => handleModeChange('forgot')}
-                  className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors font-medium"
+                  className="text-xs text-blue-400 hover:text-blue-300 transition-colors font-medium"
                 >
                   Forgot Password?
                 </button>
@@ -480,7 +472,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your account password"
-                  className="w-full pl-10 pr-11 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                  className="w-full pl-10 pr-11 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                 />
                 <button
                   type="button"
@@ -498,7 +490,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-emerald-500 focus:ring-emerald-500"
+                  className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-blue-500 focus:ring-blue-500"
                 />
                 <span>Remember this device</span>
               </label>
@@ -507,7 +499,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowBioModal(true)}
-                  className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-medium"
+                  className="text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
                 >
                   <Fingerprint className="w-3.5 h-3.5" />
                   <span>Setup Biometrics</span>
@@ -518,11 +510,11 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             <button
               type="submit"
               disabled={isLoading || googleLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Signing In...</span>
                 </>
               ) : (
@@ -552,7 +544,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Ibrahim Babatunde Okafor"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                 />
               </div>
             </div>
@@ -572,7 +564,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@email.com"
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
               </div>
@@ -591,7 +583,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="080 1234 5678"
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
               </div>
@@ -609,7 +601,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   <select
                     value={selectedState}
                     onChange={(e) => setSelectedState(e.target.value as NigerianState)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all appearance-none cursor-pointer"
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all appearance-none cursor-pointer"
                   >
                     {NIGERIAN_STATES.map((s) => (
                       <option key={s.value} value={s.value} className="bg-slate-900 text-slate-200">
@@ -631,7 +623,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   <select
                     value={accountTier}
                     onChange={(e) => setAccountTier(e.target.value as AccountTier)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all appearance-none cursor-pointer"
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all appearance-none cursor-pointer"
                   >
                     <option value="starter" className="bg-slate-900 text-slate-200">Standard Customer</option>
                     <option value="reseller" className="bg-slate-900 text-slate-200">VTU Reseller / Agent</option>
@@ -656,7 +648,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create password"
-                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                   />
                   <button
                     type="button"
@@ -682,7 +674,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat password"
-                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                    className="w-full pl-10 pr-9 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                   />
                   <button
                     type="button"
@@ -700,7 +692,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-400">Password Strength:</span>
                   <span className={`font-semibold ${
-                    passwordStrength.score >= 4 ? 'text-emerald-400' :
+                    passwordStrength.score >= 4 ? 'text-blue-400' :
                     passwordStrength.score >= 3 ? 'text-amber-400' : 'text-rose-400'
                   }`}>
                     {passwordStrength.label}
@@ -712,7 +704,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                       key={step}
                       className={`rounded-full transition-all duration-300 ${
                         passwordStrength.score >= step
-                          ? step >= 4 ? 'bg-emerald-400' : step >= 3 ? 'bg-amber-400' : 'bg-rose-400'
+                          ? step >= 4 ? 'bg-blue-400' : step >= 3 ? 'bg-amber-400' : 'bg-rose-400'
                           : 'bg-slate-800'
                       }`}
                     />
@@ -721,35 +713,14 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                4-Digit Transaction Security PIN
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={4}
-                  required
-                  value={transactionPin}
-                  onChange={(e) => setTransactionPin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Set 4-digit PIN for airtime & bill authorizations"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 tracking-widest focus:outline-none focus:border-emerald-500 transition-all font-mono"
-                />
-              </div>
-            </div>
-
             <button
               type="submit"
               disabled={isLoading || googleLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Creating Account...</span>
                 </>
               ) : (
@@ -779,7 +750,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@email.com"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-950/70 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-all"
                 />
               </div>
             </div>
@@ -787,11 +758,11 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
             >
               {isLoading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Sending Instructions...</span>
                 </>
               ) : (
@@ -848,8 +819,8 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
         )}
 
         <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span>256-Bit Encrypted & Central Bank of Nigeria Compliant</span>
+          <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+          <span>Never share your password or one-time codes</span>
         </div>
       </div>
 
@@ -865,7 +836,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
               <X className="w-5 h-5" />
             </button>
 
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
               <Fingerprint className="w-8 h-8 animate-pulse" />
             </div>
 
@@ -877,7 +848,7 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
             </p>
 
             {bioEnrollSuccess ? (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 mb-4">
+              <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-blue-300 text-xs font-semibold flex items-center justify-center gap-2 mb-4">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Sensor successfully enrolled!</span>
               </div>
@@ -887,11 +858,11 @@ export const CustomerAuth: React.FC<CustomerAuthProps> = ({
                   type="button"
                   onClick={handleEnrollBiometrics}
                   disabled={bioLoading}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98]"
+                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
                 >
                   {bioLoading ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       <span>Touch Fingerprint Sensor...</span>
                     </>
                   ) : (

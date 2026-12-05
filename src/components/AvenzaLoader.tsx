@@ -6,69 +6,28 @@ interface AvenzaLoaderProps {
   className?: string;
 }
 
-export const AvenzaLoader: React.FC<AvenzaLoaderProps> = ({
-  size = 'md',
-  message,
-  className = '',
-}) => {
-  const sizeMap = {
-    sm: { box: 'w-16 h-16', logo: 'w-8 h-8', stroke: 3, radius: 28 },
-    md: { box: 'w-24 h-24', logo: 'w-12 h-12', stroke: 3.5, radius: 42 },
-    lg: { box: 'w-32 h-32', logo: 'w-16 h-16', stroke: 4, radius: 56 },
-    xl: { box: 'w-40 h-40', logo: 'w-20 h-20', stroke: 4.5, radius: 70 },
-  };
+const boxes = { sm: 'w-16 h-16', md: 'w-24 h-24', lg: 'w-36 h-36', xl: 'w-44 h-44' };
 
-  const { box, logo, stroke, radius } = sizeMap[size];
-  const center = radius + stroke * 2;
-  const viewBoxSize = center * 2;
-  const circumference = 2 * Math.PI * radius;
-
-  return (
-    <div className={`flex flex-col items-center justify-center gap-4 ${className}`}>
-      <div className={`relative ${box} flex items-center justify-center`}>
-        {/* Animated Circular Progress Indicator */}
-        <svg
-          className="absolute inset-0 w-full h-full -rotate-90 animate-spin"
-          style={{ animationDuration: '2.5s' }}
-          viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
-        >
-          <defs>
-            <linearGradient id="avenza-spin-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#06B6D4" stopOpacity="1" />
-              <stop offset="50%" stopColor="#2563EB" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.1" />
-            </linearGradient>
-          </defs>
-          <circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="none"
-            stroke="url(#avenza-spin-grad)"
-            strokeWidth={stroke}
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * 0.35}
-            strokeLinecap="round"
-          />
-        </svg>
-
-        {/* Logo Container */}
-        <div className="relative rounded-2xl bg-slate-950/80 border border-slate-800/80 p-2 shadow-2xl flex items-center justify-center">
-          <img
-            src="/avenza.png"
-            alt="AVENZA"
-            className={`${logo} object-contain filter drop-shadow`}
-          />
-        </div>
+export const AvenzaLoader: React.FC<AvenzaLoaderProps> = ({ size = 'md', message, className = '' }) => (
+  <div role="status" aria-live="polite" className={`flex flex-col items-center gap-4 ${className}`}>
+    <div className={`relative ${boxes[size]}`}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#C7D0E0" strokeOpacity="0.35" strokeWidth="1.5"
+          pathLength="100" className="av-ring" />
+        <g className="av-orbit">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#287BFF" strokeWidth="3" strokeLinecap="round"
+            pathLength="100" strokeDasharray="22 78" />
+          <circle cx="96" cy="50" r="2.5" fill="#20DFFF" />
+        </g>
+      </svg>
+      <div className="absolute inset-[16%] rounded-full overflow-hidden bg-[#070B16] flex items-center justify-center av-logo">
+        <img src="/avenza.png" alt="AVENZA" className="w-4/5 h-4/5 object-contain" />
+        <span className="av-sweep" aria-hidden="true" />
       </div>
-
-      {message && (
-        <p className="text-xs sm:text-sm font-medium text-slate-400 tracking-wide animate-pulse text-center">
-          {message}
-        </p>
-      )}
     </div>
-  );
-};
+    <div className="av-bar" aria-hidden="true"><span /></div>
+    {message ? <p className="text-xs text-[#C7D0E0] text-center">{message}</p> : <span className="sr-only">Loading</span>}
+  </div>
+);
 
 export default AvenzaLoader;

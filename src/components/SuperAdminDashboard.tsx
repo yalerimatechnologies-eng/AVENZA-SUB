@@ -115,28 +115,9 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
           <div className="space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">System Telemetry</h2>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                <span className="text-[11px] text-slate-400">Registered Users</span>
-                <p className="text-2xl font-black text-white mt-1">1</p>
-                <span className="text-[10px] text-emerald-400 font-medium">Super Admin Seeded</span>
-              </div>
-              <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                <span className="text-[11px] text-slate-400">Total Volume</span>
-                <p className="text-2xl font-black text-white mt-1">₦0.00</p>
-                <span className="text-[10px] text-slate-500 font-medium">Pre-Launch State</span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-200">Supabase API Health</span>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-2 py-0.5 rounded-full">
-                  ONLINE (200 OK)
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">Endpoint: https://lwwetqxpznxqawcyxjep.supabase.co</p>
-            </div>
+            <p className="p-4 rounded-2xl av-card text-xs text-slate-300">
+              Live metrics are not connected yet. No user, volume or health figures are shown until they come from authorized queries.
+            </p>
           </div>
         )}
 
@@ -148,7 +129,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
               <div key={i} className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-200">{p}</span>
                 <span className="text-[10px] font-semibold text-amber-400 bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 rounded-full">
-                  Configured
+                  Not connected
                 </span>
               </div>
             ))}
@@ -159,13 +140,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({ onSign
         {section === 'audit' && (
           <div className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Security Audit Logs</h2>
-            <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2 text-xs">
-              <div className="flex items-center justify-between text-slate-400 text-[10px]">
-                <span>BIOMETRIC_ENGINE_INITIALIZED</span>
-                <span>Just now</span>
-              </div>
-              <p className="text-slate-300 font-mono text-[11px]">Actor: super@avenzsubng.com (Super Admin)</p>
-            </div>
+            <p className="p-4 rounded-2xl av-card text-xs text-slate-300">Audit log viewing is not connected yet.</p>
           </div>
         )}
 
