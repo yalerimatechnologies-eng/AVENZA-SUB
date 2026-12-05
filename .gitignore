@@ -1,0 +1,28 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Production output
+dist
+dist-ssr
+*.local
+
+# Environment variables & secrets (CRITICAL: Never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Logs & cache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.eslintcache
+.vite
+
+# System & OS files
+.DS_Store
+Thumbs.db
