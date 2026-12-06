@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, Timer } from 'lucide-react';
+import { LogOut, RefreshCw, Timer } from 'lucide-react';
 
 function Sheet({ icon, title, children, onClose }: { icon: ReactNode; title: string; children: ReactNode; onClose?: () => void }) {
   useEffect(() => {
@@ -45,6 +45,19 @@ export function IdleWarning({ seconds, onStay, onSignOut }: { seconds: number; o
       <div className="space-y-2">
         <button type="button" autoFocus onClick={onStay} className="av-auth-btn">Stay signed in</button>
         <button type="button" onClick={onSignOut} className={SECONDARY}>Sign out now</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Asks permission before the page reloads. */
+export function ConfirmRefresh({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <Sheet icon={<RefreshCw className="h-6 w-6" />} title="Refresh the dashboard?" onClose={onCancel}>
+      <p className="text-sm text-[#4a5870]">The page will reload and show the loader for a few seconds. Anything you have not saved will be lost.</p>
+      <div className="space-y-2">
+        <button type="button" autoFocus onClick={onCancel} className={SECONDARY}>Cancel</button>
+        <button type="button" onClick={onConfirm} className="av-auth-btn">Yes, refresh</button>
       </div>
     </Sheet>
   );

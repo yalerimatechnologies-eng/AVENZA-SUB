@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ShieldCheck, AlertTriangle, Smartphone, ArrowLeft, Lock, Timer } from 'lucide-react';
 import { supabase, SUPER_ADMIN_EMAIL } from '../lib/supabase';
+import { explainPasskeyFailure, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
+import { BiometricSensor } from './BiometricSensor';
 import { BusyOverlay } from './AvenzaLoader';
 import { holdFor } from '../lib/hold';
 
@@ -41,16 +43,48 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
   const [overlay, setOverlay] = useState('');
   const [info] = useState(() => { try { const n = sessionStorage.getItem('avenza_notice') ?? ''; sessionStorage.removeItem('avenza_notice'); return n; } catch { return ''; } });
 
+  const [sensor, setSensor] = useState<SensorState>('idle');
+  const supported = passkeySupported();
+  const hasHint = Boolean(getPasskeyHint());
+
+  /** After the password or fingerprint is accepted: ask for the authenticator code, or let the admin in to set it up. */
+  const afterPrimary = async (user: unknown) => {
+    const { data: f, error: fe } = await supabase.auth.mfa.listFactors();
+    if (fe) throw fe;
+    const totp = f?.totp?.find((x) => x.status === 'verified');
+    if (totp) { setFactorId(totp.id); setStep('code'); return; }
+    setOverlay('Signing you in'); await holdFor(async () => true);
+    onAdminAuthenticated?.(user);
+  };
+
+  const fingerprint = async () => {
+    setError(''); setBusy(true); setSensor('active');
+    try {
+      const user = await signInWithPasskey();
+      if (user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase()) { await supabase.auth.signOut(); throw new Error('This fingerprint is not registered to the Super Administrator.'); }
+      setSensor('success');
+      await afterPrimary(user);
+    } catch (x) { setSensor('error'); setError((x as Error).message?.startsWith('This fingerprint') ? (x as Error).message : await explainPasskeyFailure(x)); }
+    finally { setBusy(false); setOverlay(''); }
+  };
+
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (autoTried.current) return;
+    autoTried.current = true;
+    let skip = false;
+    try { skip = sessionStorage.getItem('avenza_no_auto') === '1'; sessionStorage.removeItem('avenza_no_auto'); } catch { /* optional */ }
+    if (!skip && supported && hasHint) void fingerprint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const signIn = async (e: FormEvent) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
       const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (err) throw new Error('Sign-in failed. Check the email and password.');
       if (data.user?.email?.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase()) { await supabase.auth.signOut(); throw new Error('This account is not a Super Administrator.'); }
-      const { data: f, error: fe } = await supabase.auth.mfa.listFactors();
-      if (fe) throw fe;
-      const totp = f?.totp?.find((x) => x.status === 'verified');
-      if (totp) { setFactorId(totp.id); setStep('code'); } else { setOverlay('Signing you in'); await holdFor(async () => true); onAdminAuthenticated?.(data.user); }
+      await afterPrimary(data.user);
     } catch (x) { setError((x as Error).message || 'Sign-in failed.'); } finally { setBusy(false); setOverlay(''); }
   };
 
@@ -99,6 +133,10 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
                 <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-3 text-xs font-bold text-[#1648D8]">{show ? 'Hide' : 'Show'}</button>
               </div>
               <button disabled={busy} className="av-auth-btn">{busy ? 'Checking…' : 'Continue'}</button>
+              <div className="flex flex-col items-center gap-2 border-t border-[#c4cfe0] pt-4">
+                <button type="button" onClick={fingerprint} disabled={busy || !supported} aria-label="Sign in with fingerprint" className="av-round av-press !bg-[#0b1a3a] !border-[#123B80] disabled:opacity-40"><BiometricSensor state={sensor} size={56} /></button>
+                <p className="text-center text-[11px] text-[#4a5870]">{!supported ? 'Fingerprint is not available in this browser' : sensor === 'active' ? 'Place your finger on the sensor' : hasHint ? 'Tap the sensor to sign in. Your authenticator code is still asked next.' : 'Fingerprint: sign in once, then register it under Security'}</p>
+              </div>
             </form>
           ) : (
             <form onSubmit={verify} className="space-y-4">

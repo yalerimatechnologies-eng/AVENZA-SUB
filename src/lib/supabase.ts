@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://lwwetqxpznxqawcyxjep.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_BY2ZpZVDOmQB8nZgEjaTpw_DuJAFA9X';
 
+export const SUPABASE_URL = supabaseUrl;
+export const SUPABASE_PUBLISHABLE_KEY = supabaseAnonKey;
 export const SUPER_ADMIN_EMAIL = 'super@avenzsubng.com';
 export const BUSINESS_CONTACT_EMAIL = 'companinyalerima@gmail.com';
 export const PROJECT_UUID_REF = '2f52b9c4-ddee-45b0-a72b-585a5da46730';

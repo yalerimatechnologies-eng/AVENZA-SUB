@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Hourglass } from 'lucide-react';
+import { BusyOverlay } from '../AvenzaLoader';
+import { holdFor } from '../../lib/hold';
 
 export interface QueryResult<T> { data: T | null; error: { message: string } | null }
 
@@ -58,10 +60,11 @@ export function Confirm({ title, body, askReason, extra, confirmLabel = 'Confirm
   const go = async () => {
     if (askReason && reason.trim().length < 5) return setError('Give a reason of at least 5 characters. It is saved in the audit log.');
     setBusy(true); setError('');
-    try { await onConfirm(reason.trim()); onClose(); } catch (e) { setError(friendly((e as Error).message || 'Failed')); setBusy(false); }
+    try { await holdFor(() => onConfirm(reason.trim())); onClose(); } catch (e) { setError(friendly((e as Error).message || 'Failed')); setBusy(false); }
   };
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 p-3">
+      {busy && <BusyOverlay message="Processing" />}
       <div className="av-panel w-full max-w-sm rounded-3xl p-4 space-y-3">
         <h3 className="font-bold">{title}</h3>
         <div className="text-xs text-[#C8D2E1]">{body}</div>
@@ -81,4 +84,14 @@ export function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   const text = [cols.join(','), ...rows.map((r) => cols.map((c) => `"${safe(r[c]).replace(/"/g, '""')}"`).join(','))].join('\n');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+}
+
+/** Runs an action with the full-screen loader. Failures come back at once; successes wait out the loader time. */
+export function useHold() {
+  const [message, setMessage] = useState('');
+  const run = async <T,>(label: string, task: () => Promise<T>): Promise<T> => {
+    setMessage(label);
+    try { return await holdFor(task); } finally { setMessage(''); }
+  };
+  return { run, overlay: message ? <BusyOverlay message={message} /> : null };
 }

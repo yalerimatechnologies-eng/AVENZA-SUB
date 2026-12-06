@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { NIGERIAN_STATES, validateNigerianPhone, evaluatePasswordStrength, type NigerianState } from '../types/auth';
 import { signInWithCustomerCredentials, signUpCustomer, requestPasswordReset, signInWithGoogleOAuth } from '../lib/auth-service';
-import { describePasskeyError, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
+import { explainPasskeyFailure, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
 import { BiometricSensor } from './BiometricSensor';
 import { BusyOverlay } from './AvenzaLoader';
 import { holdFor } from '../lib/hold';
@@ -60,9 +60,20 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
       onAuthSuccess?.(user);
     } catch (e) {
       setSensor('error');
-      setError(describePasskeyError(e));
+      setError(await explainPasskeyFailure(e));
     } finally { setBusy(false); setOverlay(''); }
   };
+
+  // Once a fingerprint is registered on this device, opening the login screen starts it by itself.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (autoTried.current) return;
+    autoTried.current = true;
+    let skip = false;
+    try { skip = sessionStorage.getItem('avenza_no_auto') === '1'; sessionStorage.removeItem('avenza_no_auto'); } catch { /* optional */ }
+    if (!skip && initialMode !== 'register' && supported && hasHint) void passkeyLogin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const signIn = (e: FormEvent) => {
     e.preventDefault();

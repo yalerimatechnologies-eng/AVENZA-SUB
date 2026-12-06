@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { LOADER_MS } from '../lib/hold';
+import { LOADER_MS, holdFor } from '../lib/hold';
+import { BusyOverlay } from './AvenzaLoader';
+import { FingerprintPrompt } from './FingerprintPrompt';
 import { useSearchParams } from 'react-router-dom';
 import { Bell, Headphones, UserRound, Eye, EyeOff, Plus, Gift, ArrowLeft, ChevronRight, House, ReceiptText, Wallet, Settings, Send, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -54,6 +56,8 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
     } catch { setState('error'); }
   };
   useEffect(() => { load(); }, [user.id]);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => { setRefreshing(true); try { await holdFor(async () => { await load(); return true; }); } finally { setRefreshing(false); } };
   useEffect(() => {
     if (!preparing) return;
     const t = setTimeout(() => { try { sessionStorage.removeItem(FRESH); } catch { /* ignore */ } setPreparing(false); }, SKELETON_MS);
@@ -70,6 +74,7 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
 
   return (
     <div className="min-h-screen av-dash text-slate-100">
+      {refreshing && <BusyOverlay message="Refreshing your dashboard" />}
       <header className="sticky top-0 z-30 max-w-lg mx-auto bg-[#080D1A]/95 px-4 py-3 flex items-center gap-2" style={{ paddingTop: 'calc(.75rem + env(safe-area-inset-top))' }}>
         {view === 'home'
           ? <button type="button" onClick={() => go('settings')} aria-label="My profile" className="av-pearl w-11 h-11 rounded-full flex items-center justify-center text-[#102448]"><UserRound className="w-6 h-6" /></button>
@@ -97,19 +102,20 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
                 <button key={label} type="button" onClick={act} className="av-press flex flex-col items-center gap-1.5 text-[10px] font-semibold"><span className="av-action"><Icon className="w-5 h-5" /></span>{label}</button>
               ))}
             </div>
-            {state === 'error' && <button type="button" onClick={load} className="text-xs text-[#25DDF5] underline">Couldn't load your wallet. Retry</button>}
+            <FingerprintPrompt />
+            {state === 'error' && <button type="button" onClick={refresh} className="text-xs text-[#25DDF5] underline">Couldn't load your wallet. Retry</button>}
             {heading('Quick services', 'services')}
             <ServiceGrid items={SERVICES.slice(0, 16)} onPick={(n) => go('service', n)} />
             {heading('Recent transactions', 'history')}
-            <P.TransactionList items={txns.slice(0, 3)} state={state} retry={load} onPick={receipt} />
+            <P.TransactionList items={txns.slice(0, 3)} state={state} retry={refresh} onPick={receipt} />
           </>
         )}
         {view === 'services' && <P.ServicesPage go={go} />}
         {service && <P.ServicePage key={service.name} service={service} userId={user.id} />}
-        {view === 'history' && <P.TransactionsPage items={txns} state={state} retry={load} onPick={receipt} />}
+        {view === 'history' && <P.TransactionsPage items={txns} state={state} retry={refresh} onPick={receipt} />}
         {view === 'receipt' && <P.ReceiptPage txn={txns.find((t) => t.id === id)} />}
         {(view === 'wallet' || view === 'fund' || view === 'redeem') && <P.WalletPage money={money} mode={view} />}
-        {view === 'wallet' && <P.TransactionList items={txns} state={state} retry={load} onPick={receipt} />}
+        {view === 'wallet' && <P.TransactionList items={txns} state={state} retry={refresh} onPick={receipt} />}
         {view === 'settings' && <P.SettingsPage user={user} go={go} onSignOut={onSignOut} />}
         {view === 'security' && <P.SecurityPage />}
         {view === 'edit' && <P.EditProfilePage user={user} />}

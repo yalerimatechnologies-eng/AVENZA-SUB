@@ -3,7 +3,7 @@ import { Download, Search } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { PasskeyManager } from '../PasskeyManager';
 import { TwoFactorCard } from '../TwoFactor';
-import { Awaiting, Confirm, Panel, State, btn, downloadCsv, field, ghost, naira, useQuery, when } from './ui';
+import { Awaiting, Confirm, Panel, State, btn, downloadCsv, field, ghost, naira, useHold, useQuery, when } from './ui';
 
 interface Customer { id: string; email: string; full_name: string; phone: string | null; state: string | null; role: string; status: string; wallet_balance: number; created_at: string }
 interface Txn { id: string; reference: string; user_id: string; service_category: string; service_provider: string; target_account: string; amount: number; status: string; failure_reason: string | null; created_at: string }
@@ -127,6 +127,7 @@ export function Catalogue({ match, label }: { match: (s: Svc) => boolean; label:
 }
 
 export function Providers() {
+  const { run, overlay } = useHold();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
@@ -134,11 +135,12 @@ export function Providers() {
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!/^[a-z0-9_-]{2,30}$/.test(code) || name.trim().length < 2) return setNote('Use a short lowercase code and a name.');
-    const { error } = await supabase.from('provider_configs').insert({ code, name: name.trim() });
+    const { error } = await run('Saving provider', async () => await supabase.from('provider_configs').insert({ code, name: name.trim() }));
     setNote(error ? error.message : 'Added as awaiting configuration.'); if (!error) { setCode(''); setName(''); q.reload(); }
   };
   return (
     <>
+      {overlay}
       <form onSubmit={add} className="av-card rounded-2xl p-3 grid grid-cols-2 gap-2"><input aria-label="Provider code" value={code} onChange={(e) => setCode(e.target.value.toLowerCase())} placeholder="code, e.g. vtu-ng" className={field} /><input aria-label="Provider name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className={field} /><button className={`${btn} col-span-2`}>Add provider record</button>{note && <p role="status" className="col-span-2 text-xs text-[#C8D2E1]">{note}</p>}</form>
       <State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? 'No provider records yet.' : undefined}>{q.data?.map((p) => <div key={p.id} className="av-card rounded-xl p-3 text-xs flex justify-between"><b>{p.name}</b><Pill text={p.status.replace('_', ' ')} good={p.status === 'live'} /></div>)}</State>
       <Awaiting title="Provider API connection" needs="API keys must be stored as server environment variables (Supabase Edge Function secrets), never in this app. A provider status only becomes sandbox or live after server code verifies a real response." />
@@ -152,24 +154,27 @@ export function Webhooks() {
 }
 
 export function Support() {
+  const { run, overlay } = useHold();
   const q = useQuery(async () => (await supabase.from('support_tickets').select('id,subject,message,status,created_at').order('created_at', { ascending: false }).limit(50)) as { data: { id: string; subject: string; message: string; status: string; created_at: string }[] | null; error: { message: string } | null });
-  const set = async (id: string, status: string) => { const { error } = await supabase.from('support_tickets').update({ status, updated_at: new Date().toISOString() }).eq('id', id); if (!error) q.reload(); };
-  return <State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? 'No support tickets.' : undefined}>{q.data?.map((t) => <div key={t.id} className="av-card rounded-xl p-3 text-xs space-y-1"><p className="flex justify-between"><b>{t.subject}</b><Pill text={t.status} good={t.status === 'resolved'} /></p><p className="text-[#C8D2E1] break-words">{t.message}</p><p className="flex gap-2">{['open', 'pending', 'resolved'].filter((s) => s !== t.status).map((s) => <button key={s} type="button" onClick={() => set(t.id, s)} className={ghost}>Mark {s}</button>)}</p></div>)}</State>;
+  const set = async (id: string, status: string) => { const { error } = await run('Updating ticket', async () => await supabase.from('support_tickets').update({ status, updated_at: new Date().toISOString() }).eq('id', id)); if (!error) q.reload(); };
+  return <>{overlay}<State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? 'No support tickets.' : undefined}>{q.data?.map((t) => <div key={t.id} className="av-card rounded-xl p-3 text-xs space-y-1"><p className="flex justify-between"><b>{t.subject}</b><Pill text={t.status} good={t.status === 'resolved'} /></p><p className="text-[#C8D2E1] break-words">{t.message}</p><p className="flex gap-2">{['open', 'pending', 'resolved'].filter((s) => s !== t.status).map((s) => <button key={s} type="button" onClick={() => set(t.id, s)} className={ghost}>Mark {s}</button>)}</p></div>)}</State></>;
 }
 
 export function Announcements() {
+  const { run, overlay } = useHold();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [note, setNote] = useState('');
   const q = useQuery(async () => (await supabase.from('announcements').select('id,title,body,active,created_at').order('created_at', { ascending: false }).limit(30)) as { data: { id: string; title: string; body: string; active: boolean; created_at: string }[] | null; error: { message: string } | null });
   const post = async (e: FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from('announcements').insert({ title: title.trim(), body: body.trim() });
+    const { error } = await run('Publishing', async () => await supabase.from('announcements').insert({ title: title.trim(), body: body.trim() }));
     setNote(error ? error.message : 'Published.'); if (!error) { setTitle(''); setBody(''); q.reload(); }
   };
-  const toggle = async (id: string, active: boolean) => { const { error } = await supabase.from('announcements').update({ active: !active }).eq('id', id); if (!error) q.reload(); };
+  const toggle = async (id: string, active: boolean) => { const { error } = await run('Saving', async () => await supabase.from('announcements').update({ active: !active }).eq('id', id)); if (!error) q.reload(); };
   return (
     <>
+      {overlay}
       <form onSubmit={post} className="av-card rounded-2xl p-3 space-y-2"><input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className={field} /><textarea aria-label="Message" value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Message to customers" className={field} /><button className={btn}>Publish</button>{note && <p role="status" className="text-xs text-[#C8D2E1]">{note}</p>}</form>
       <State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? 'No announcements yet.' : undefined}>{q.data?.map((a) => <div key={a.id} className="av-card rounded-xl p-3 text-xs space-y-1"><p className="flex justify-between"><b>{a.title}</b><Pill text={a.active ? 'live' : 'hidden'} good={a.active} /></p><p className="text-[#C8D2E1]">{a.body}</p><button type="button" onClick={() => toggle(a.id, a.active)} className={ghost}>{a.active ? 'Hide' : 'Show'}</button></div>)}</State>
       <p className="text-[11px] text-[#8493AA]">Customer-side display of announcements is not built yet.</p>

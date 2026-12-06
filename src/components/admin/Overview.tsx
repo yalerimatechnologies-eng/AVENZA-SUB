@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshCw, Users, Store, ShieldCheck, Wallet, Activity, AlertTriangle, Clock, LifeBuoy, Plug, Boxes, TrendingUp, UserPlus, Ban } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { Awaiting, friendly, naira, when } from './ui';
+import { Awaiting, friendly, naira, useHold, when } from './ui';
+import { FingerprintPrompt } from '../FingerprintPrompt';
 
 interface Stats {
   customers: number; agents: number; admins: number; suspended: number; new_today: number; new_7d: number;
@@ -30,6 +31,8 @@ export function Overview({ go }: { go: (id: string) => void }) {
   const [loading, setLoading] = useState(true);
   const [auto, setAuto] = useState(false);
   const [n, setN] = useState(0);
+  const { run, overlay } = useHold();
+  const refresh = () => { void run('Refreshing dashboard', async () => { setN((v) => v + 1); return true; }); };
 
   useEffect(() => {
     let live = true;
@@ -54,10 +57,12 @@ export function Overview({ go }: { go: (id: string) => void }) {
 
   return (
     <>
+      {overlay}
+      <FingerprintPrompt />
       <div className="flex items-center gap-2">
         <p className="flex-1 text-[11px] text-[#8493AA]">{stats ? `Updated ${when(stats.generated_at)}` : 'Live platform monitor'}</p>
         <label className="flex items-center gap-1.5 text-[11px] text-[#C8D2E1]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Auto-refresh 30s</label>
-        <button type="button" onClick={() => setN((v) => v + 1)} aria-label="Refresh" className="av-card w-9 h-9 rounded-xl flex items-center justify-center"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
+        <button type="button" onClick={refresh} aria-label="Refresh" className="av-card w-9 h-9 rounded-xl flex items-center justify-center"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
       </div>
 
       {error && <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200 space-y-2"><p>{error}</p><button type="button" onClick={() => setN((v) => v + 1)} className="font-bold underline">Retry</button></div>}

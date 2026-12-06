@@ -7,7 +7,10 @@ import { CustomerDashboard } from './components/CustomerDashboard';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { MfaGate } from './components/TwoFactor';
 import { AvenzaLoader } from './components/AvenzaLoader';
-import { IdleWarning } from './components/ConfirmSignOut';
+import { ConfirmRefresh, IdleWarning } from './components/ConfirmSignOut';
+import { BusyOverlay } from './components/AvenzaLoader';
+import { LOADER_MS } from './lib/hold';
+import { REFRESH_FLAG, useRefreshGuard } from './lib/refresh';
 import { NOTICE_KEY, clearActivity, markActive, useIdleLogout } from './lib/idle';
 
 const toCustomer = (u: any) => ({
@@ -23,10 +26,12 @@ export const App: React.FC = () => {
   const [sessionUser, setSessionUser] = useState<any>(null);
   const [adminSession, setAdminSession] = useState<any>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [refreshing] = useState<boolean>(() => { try { const r = sessionStorage.getItem(REFRESH_FLAG) === '1'; sessionStorage.removeItem(REFRESH_FLAG); return r; } catch { return false; } });
   const navigate = useNavigate();
 
   useEffect(() => {
     const restoreSession = async () => {
+      const started = Date.now();
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session && session.user) {
@@ -42,6 +47,7 @@ export const App: React.FC = () => {
       } catch {
         // Fallback to fresh session
       } finally {
+        if (refreshing) await new Promise<void>((r) => setTimeout(r, Math.max(0, LOADER_MS - (Date.now() - started))));
         setIsInitializing(false);
       }
     };
@@ -69,6 +75,7 @@ export const App: React.FC = () => {
 
   const handleCustomerSignOut = async () => {
     clearActivity();
+    try { sessionStorage.setItem('avenza_no_auto', '1'); } catch { /* optional */ }
     await supabase.auth.signOut().catch(() => undefined);
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     setSessionUser(null);
@@ -77,6 +84,7 @@ export const App: React.FC = () => {
 
   const handleAdminSignOut = async () => {
     clearActivity();
+    try { sessionStorage.setItem('avenza_no_auto', '1'); } catch { /* optional */ }
     await supabase.auth.signOut({ scope: 'global' }).catch(() => undefined);
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     setAdminSession(null);
@@ -89,7 +97,10 @@ export const App: React.FC = () => {
     if (adminSession) void handleAdminSignOut(); else void handleCustomerSignOut();
   });
 
+  const guard = useRefreshGuard(signedIn);
+
   if (isInitializing) {
+    if (refreshing) return <BusyOverlay message="Refreshing your dashboard" />;
     return (
       <div className="min-h-screen av-bg flex items-center justify-center">
         <AvenzaLoader size="lg" message="Starting AVENZA" />
@@ -99,6 +110,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen av-bg text-slate-100 flex flex-col justify-center">
+      {guard.asking && <ConfirmRefresh onCancel={guard.cancel} onConfirm={guard.reload} />}
       {signedIn && idle.secondsLeft !== null && (
         <IdleWarning seconds={idle.secondsLeft} onStay={idle.stay} onSignOut={() => (adminSession ? handleAdminSignOut() : handleCustomerSignOut())} />
       )}
