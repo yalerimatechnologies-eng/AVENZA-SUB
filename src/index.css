@@ -141,3 +141,6 @@ button.av-tile:active { transform: translateY(2px); }
 .av-hero-bg { position: absolute; right: 14px; bottom: 8px; width: 64px; height: 64px; opacity: .22; }
 .av-hero-blue { --h1: #2f7dff; --h2: #102448; } .av-hero-cyan { --h1: #0aa7c4; --h2: #0b2a4a; } .av-hero-violet { --h1: #7c4fe0; --h2: #1a1450; }
 .av-hero-gold { --h1: #d99a1c; --h2: #4a2e08; } .av-hero-green { --h1: #1fa874; --h2: #0a3a34; } .av-hero-rose { --h1: #e0476a; --h2: #4a1030; } .av-hero-silver { --h1: #6f7f9c; --h2: #1c2740; }
+
+.av-page-in { animation: av-fade .22s ease-out both; }
+@keyframes av-fade { from { opacity: 0; transform: translateY(6px); } }
