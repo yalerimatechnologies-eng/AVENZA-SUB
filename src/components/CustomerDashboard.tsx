@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LOADER_MS, holdFor } from '../lib/hold';
 import { BusyOverlay } from './AvenzaLoader';
 import { FingerprintPrompt } from './FingerprintPrompt';
+import { PaymentResult } from './dashboard/funding';
 import { useSearchParams } from 'react-router-dom';
 import { Bell, Headphones, UserRound, Eye, EyeOff, Plus, Gift, ArrowLeft, ChevronRight, House, ReceiptText, Wallet, Settings, Send, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -34,6 +35,7 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
   const id = params.get('id') ?? '';
   const service = tab === 'service' ? SERVICES.find((s) => s.name === id) : undefined;
   const view = service || TITLES[tab] ? tab : 'home';
+  const payRef = params.get('reference') ?? params.get('trxref') ?? '';
   const go: P.Go = (t, i) => { setParams(t === 'home' ? {} : i ? { tab: t, id: i } : { tab: t }); window.scrollTo(0, 0); };
 
   const [preparing, setPreparing] = useState(() => { try { return sessionStorage.getItem(FRESH) === '1'; } catch { return false; } });
@@ -114,7 +116,8 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
         {service && <P.ServicePage key={service.name} service={service} userId={user.id} />}
         {view === 'history' && <P.TransactionsPage items={txns} state={state} retry={refresh} onPick={receipt} />}
         {view === 'receipt' && <P.ReceiptPage txn={txns.find((t) => t.id === id)} />}
-        {(view === 'wallet' || view === 'fund' || view === 'redeem') && <P.WalletPage money={money} mode={view} />}
+        {view === 'fund' && payRef && <PaymentResult key={payRef} reference={payRef} onFinished={load} onClose={(again) => go(again ? 'fund' : 'wallet')} />}
+        {(view === 'wallet' || view === 'fund' || view === 'redeem') && !(view === 'fund' && payRef) && <P.WalletPage money={money} mode={view} />}
         {view === 'wallet' && <P.TransactionList items={txns} state={state} retry={refresh} onPick={receipt} />}
         {view === 'settings' && <P.SettingsPage user={user} go={go} onSignOut={onSignOut} />}
         {view === 'security' && <P.SecurityPage />}

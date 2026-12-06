@@ -2,17 +2,17 @@
 -- ADDITIVE. Review and test on a copy of the database first. Apply 002 before this file.
 -- Rollback: AVENZA-MIGRATION_003_rollback.sql
 
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
+DO $$ BEGIN
+  ALTER TABLE public.profiles ADD CONSTRAINT profiles_status_check CHECK (status IN ('active', 'suspended'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Admin check used by every policy and function below. Needs a two-factor (aal2) session.
 CREATE OR REPLACE FUNCTION public.is_super_admin() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'super_admin' AND status = 'active')
     AND coalesce(auth.jwt() ->> 'aal', '') = 'aal2';
 $$;
-
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
-DO $$ BEGIN
-  ALTER TABLE public.profiles ADD CONSTRAINT profiles_status_check CHECK (status IN ('active', 'suspended'));
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Make sure the super admin account has a profile row with the admin role.
 INSERT INTO public.profiles (id, email, full_name, role)

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 export const REFRESH_FLAG = 'avenza_refreshed';
 let allow = false;
+/** Call just before sending the customer to another site on purpose (for example Paystack checkout). */
+export const allowLeave = () => { allow = true; };
 
 /**
  * While signed in: F5 / Ctrl+R open our permission card, and any other reload or tab close

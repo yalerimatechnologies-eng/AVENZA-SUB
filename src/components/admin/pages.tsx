@@ -89,7 +89,40 @@ export function Ledger({ type }: { type?: string }) {
       <State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? (type === 'FUNDING' ? 'No verified funding yet. Funding entries are written only by the server after a gateway confirms payment.' : 'No ledger entries yet.') : undefined}>
         {q.data?.map((l) => <div key={String(l.id)} className="av-card rounded-xl p-3 text-xs"><p className="flex justify-between"><b>{String(l.entry_type)}</b><b>{l.direction === 'CREDIT' ? '+' : '−'}{naira(Number(l.amount))}</b></p><p className="text-[#8493AA] truncate">{String(l.reference)} · balance {naira(Number(l.balance_after))}</p>{l.reason ? <p className="text-[#C8D2E1]">{String(l.reason)}</p> : null}<p className="text-[#8493AA]">{when(String(l.created_at))}</p></div>)}
       </State>
-      {type === 'FUNDING' && <Awaiting title="Payment reconciliation" needs="Choose a payment gateway (for example Paystack or Flutterwave) and deploy a server webhook that verifies its signature before crediting wallets." />}
+      {type === 'FUNDING' && <Awaiting title="Settlement reconciliation" needs="Matching payments to Paystack's settlement payouts is not built yet. Use the Paystack dashboard for settlements until it is." />}
+    </>
+  );
+}
+
+const PAY_TONE: Record<string, boolean> = { SUCCESS: true };
+export function Payments() {
+  const { run, overlay } = useHold();
+  const [note, setNote] = useState('');
+  const q = useQuery(async () => (await supabase.from('payments').select('id,reference,user_id,amount,status,credited,gateway_response,channel,created_at').order('created_at', { ascending: false }).limit(100)) as { data: { id: string; reference: string; user_id: string; amount: number; status: string; credited: boolean; gateway_response: string | null; channel: string | null; created_at: string }[] | null; error: { message: string } | null });
+  const check = async (reference: string) => {
+    setNote('');
+    try {
+      const r = await run('Checking with Paystack', async () => await supabase.functions.invoke('paystack-verify', { body: { reference } }));
+      setNote(r.error ? 'Could not check this payment. Is the Paystack function deployed and configured?' : `Paystack says: ${(r.data as { status?: string } | null)?.status ?? 'unknown'}`);
+    } catch { setNote('Could not reach the payment service.'); }
+    q.reload();
+  };
+  const review = q.data?.filter((p) => p.status === 'MISMATCH' || p.status === 'REVERSED').length ?? 0;
+  return (
+    <>
+      {overlay}
+      {review > 0 && <p role="alert" className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-200">{review} payment{review > 1 ? 's' : ''} need review (amount mismatch or reversal). No wallet was changed automatically.</p>}
+      {note && <p role="status" className="text-xs text-[#C8D2E1]">{note}</p>}
+      <State loading={q.loading} error={q.error} retry={q.reload} empty={q.data && !q.data.length ? 'No Paystack payments yet. They appear here when customers add money.' : undefined}>
+        {q.data?.map((p) => (
+          <div key={p.id} className="av-card rounded-xl p-3 text-xs space-y-1">
+            <p className="flex justify-between"><b>{naira(p.amount)}</b><Pill text={p.status} good={PAY_TONE[p.status]} /></p>
+            <p className="text-[#8493AA] break-all">{p.reference}{p.channel ? ` · ${p.channel}` : ''}</p>
+            <p className="text-[#8493AA]">{when(p.created_at)} · {p.credited ? 'wallet credited' : 'not credited'}</p>
+            {p.gateway_response && <p className="text-[#C8D2E1]">{p.gateway_response}</p>}
+            {!p.credited && p.status !== 'FAILED' && p.status !== 'ABANDONED' && <button type="button" onClick={() => check(p.reference)} className={ghost}>Check with Paystack</button>}
+          </div>))}
+      </State>
     </>
   );
 }

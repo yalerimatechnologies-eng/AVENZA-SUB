@@ -48,7 +48,7 @@ function Page({ id, go }: { id: string; go: (id: string) => void }): ReactNode {
     case 'agents': return <P.Customers filter="agents" />;
     case 'roles': return <P.Roles />;
     case 'wallets': return <P.Wallets />;
-    case 'funding': return <P.Ledger type="FUNDING" />;
+    case 'funding': return <><P.Payments /><P.Ledger type="FUNDING" /></>;
     case 'transactions': return <><P.Transactions /><P.Ledger /></>;
     case 'failed': return <P.Transactions status={['PENDING', 'PROCESSING', 'FAILED', 'REVERSED']} />;
     case 'pricing': return <P.Catalogue match={() => true} label="priced" />;

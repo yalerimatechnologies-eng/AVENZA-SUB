@@ -11,6 +11,7 @@ import { ConfirmSignOut } from '../ConfirmSignOut';
 import { SERVICES, ServiceGrid, Icon3D, naira, type Customer, type Txn, type DataState, type Service } from './shared';
 import { BrandBadge } from './BrandBadge';
 import { WhatsAppRow } from '../SupportFab';
+import { FundPage } from './funding';
 
 export type Go = (tab: string, id?: string) => void;
 
@@ -155,7 +156,7 @@ export function WalletPage({ money, mode }: { money: string; mode: 'wallet' | 'f
     <>
       <Hero tone={mode === 'redeem' ? 'gold' : mode === 'fund' ? 'green' : 'silver'} icon={Wallet} title={mode === 'redeem' ? 'Redeem bonus' : mode === 'fund' ? 'Add money' : 'My wallet'} text={mode === 'fund' ? 'Top up your wallet to pay for services.' : 'Your balance and recent movements.'} />
       <div className="av-card rounded-3xl p-5"><p className="text-xs text-[#8996AB]">{mode === 'redeem' ? 'Bonus balance' : 'Wallet balance'}</p><p className="text-3xl font-black">{mode === 'redeem' ? '₦ —' : money}</p></div>
-      <Note>{mode === 'redeem' ? 'Bonus rewards are not active yet, so there is nothing to redeem.' : 'No funding gateway is connected yet. Do not send money to any account claiming to fund this wallet until an account number appears here.'}</Note>
+      {mode === 'fund' ? <FundPage /> : <Note>{mode === 'redeem' ? 'Bonus rewards are not active yet, so there is nothing to redeem.' : 'Tap Add money on the home screen to top up with Paystack. Never send money to any account that claims to fund your wallet.'}</Note>}
     </>
   );
 }
