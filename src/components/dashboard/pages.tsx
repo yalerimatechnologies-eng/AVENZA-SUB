@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Search, ChevronRight, Mail, UserRound, Lock, Fingerprint, Bell, Users, Info, LogOut, Receipt, Trash2, Copy, ArrowLeft, Wallet, Settings, Phone } from 'lucide-react';
-import { SUPPORT_DISPLAY, callUrl } from '../../lib/support';
+import { callUrl } from '../../lib/support';
 import { supabase, BUSINESS_CONTACT_EMAIL } from '../../lib/supabase';
 import { NIGERIAN_STATES, validateNigerianPhone } from '../../types/auth';
 import { PasskeyManager } from '../PasskeyManager';
@@ -237,7 +237,7 @@ export function PasswordPage() {
   return <form onSubmit={save} className="space-y-3"><Label text="New password"><input className={input} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Label><Label text="Repeat new password"><input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Label><button className={button}>Change password</button>{note && <Note>{note}</Note>}</form>;
 }
 
-const CallRow = () => <a href={callUrl} className="av-card av-press rounded-2xl p-3 flex items-center gap-3 text-xs font-bold"><Phone className="w-5 h-5 text-[#25DDF5]" />Call {SUPPORT_DISPLAY}</a>;
+const CallRow = () => <a href={callUrl} className="av-card av-press rounded-2xl p-3 flex items-center gap-3 text-xs font-bold"><Phone className="w-5 h-5 text-[#25DDF5]" />Call support</a>;
 export const NotificationsPage = () => <><Hero tone="gold" icon={Bell} title="Notifications" text="Account and transaction alerts appear here." /><Note>You have no notifications.</Note></>;
 export const SupportPage = () => <><Hero tone="green" icon={Mail} title="We are here to help" text="Chat, call or email the AVENZA team." /><WhatsAppRow /><CallRow /><Note>Include your transaction reference when you write. Never send your password or codes.</Note><a href={`mailto:${BUSINESS_CONTACT_EMAIL}?subject=AVENZA%20support`} className={`${button} flex justify-center gap-2`}><Mail className="w-4 h-4" />Email support</a><p className="text-center text-xs text-[#8996AB] break-all">{BUSINESS_CONTACT_EMAIL}</p></>;
 export const AboutPage = () => <><Hero tone="blue" icon={Info} title="About AVENZA" text="Digital services for everyday life." /><Note>AVENZA: airtime, data and bill payments in one place. Services become available as providers are connected.</Note></>;
