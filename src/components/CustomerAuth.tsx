@@ -124,12 +124,12 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
   return (
     <div className="fixed inset-0 z-10 overflow-y-auto av-auth-bg">
       {overlay && <BusyOverlay message={overlay} />}
-      <div className="min-h-full w-full max-w-sm mx-auto px-5 py-8 flex flex-col justify-center gap-4">
-        <div className="av-auth-card px-6 pt-7 pb-6 space-y-4">
+      <div className="min-h-full w-full max-w-md mx-auto px-4 py-8 flex flex-col justify-center gap-4">
+        <div className="av-auth-card px-7 pt-9 pb-8 space-y-5">
           <div className="flex flex-col items-center text-center">
-            <img src="/avenza-logo.png" alt="AVENZA logo" className="w-16 h-16 object-contain drop-shadow-[0_8px_10px_rgba(18,59,128,.35)]" />
-            <h1 className="mt-2 text-2xl font-black tracking-[0.32em] pl-[0.32em] text-[#070B18]">AVENZA</h1>
-            <h2 className="mt-3 text-lg font-extrabold text-[#0b1226]">{title}</h2>
+            <img src="/avenza-logo.png" alt="AVENZA logo" className="w-24 h-24 object-contain drop-shadow-[0_8px_10px_rgba(18,59,128,.35)]" />
+            <h1 className="mt-3 text-3xl font-black tracking-[0.32em] pl-[0.32em] text-[#070B18]">AVENZA</h1>
+            <h2 className="mt-4 text-xl font-extrabold text-[#0b1226]">{title}</h2>
             {mode === 'register' && (
               <div className="mt-2 flex items-center gap-2" aria-label={`Step ${step} of 2`}>
                 {[1, 2].map((n) => <span key={n} className={`h-1.5 w-10 rounded-full ${n <= step ? 'bg-[#2878FF]' : 'bg-[#c4cfe0]'}`} />)}
@@ -141,7 +141,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
           {notice && <p role="status" className="flex gap-2 rounded-xl bg-blue-100 p-2.5 text-xs text-[#123B80]"><CheckCircle2 className="w-4 h-4 shrink-0" />{notice}</p>}
 
           {mode === 'signin' && (
-            <form onSubmit={signIn} className="space-y-3">
+            <form onSubmit={signIn} className="space-y-4">
               <input className={INPUT} required value={identifier} autoComplete="username" aria-label="Email or phone number" placeholder="Email or phone number" onChange={(e) => setIdentifier(e.target.value)} />
               {passwordField('Password', password, setPassword, 'current-password')}
               {submit('Login')}
@@ -153,7 +153,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
           )}
 
           {mode === 'register' && (
-            <form onSubmit={register} noValidate className="space-y-3">
+            <form onSubmit={register} noValidate className="space-y-4">
               {step === 1 ? (
                 <>
                   <input className={INPUT} value={fullName} autoComplete="name" aria-label="Full name" placeholder="Full name" onChange={(e) => setFullName(e.target.value)} />
@@ -179,7 +179,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
           )}
 
           {mode === 'forgot' && (
-            <form onSubmit={reset} className="space-y-3">
+            <form onSubmit={reset} className="space-y-4">
               <input className={INPUT} type="email" required value={email} aria-label="Email address" placeholder="Email address" onChange={(e) => setEmail(e.target.value)} />
               {submit('Send reset link')}
               <button type="button" onClick={() => go('signin')} className="mx-auto block av-auth-link">Back to login</button>
@@ -199,7 +199,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
                 </button>
                 {mode === 'signin' && (
                   <button type="button" onClick={passkeyLogin} disabled={busy || !supported} aria-label="Sign in with fingerprint" className="av-round av-press !bg-[#0b1a3a] !border-[#123B80] disabled:opacity-40">
-                    <BiometricSensor state={sensor} size={50} />
+                    <BiometricSensor state={sensor} size={56} />
                   </button>
                 )}
               </div>
@@ -213,7 +213,6 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
         </div>
 
         <HelpPills />
-        <p className="text-center text-[11px] text-[#8493AA]">Powered by Yalerima Technologies Limited</p>
       </div>
     </div>
   );
