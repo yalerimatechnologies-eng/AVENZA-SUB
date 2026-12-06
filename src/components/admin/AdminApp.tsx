@@ -9,6 +9,7 @@ import { AvenzaLoader } from '../AvenzaLoader';
 import { TwoFactorCard } from '../TwoFactor';
 import { Awaiting } from './ui';
 import * as P from './pages';
+import { Overview } from './Overview';
 
 interface Item { id: string; label: string; icon: LucideIcon }
 const GROUPS: { name: string; items: Item[] }[] = [
@@ -39,7 +40,7 @@ const nameHas = (w: string) => (s: { provider_name: string; plan_name: string; p
 
 function Page({ id, go }: { id: string; go: (id: string) => void }): ReactNode {
   switch (id) {
-    case 'overview': return <P.Overview go={go} />;
+    case 'overview': return <Overview go={go} />;
     case 'customers': return <P.Customers filter="all" />;
     case 'status': return <P.Customers filter="suspended" />;
     case 'agents': return <P.Customers filter="agents" />;

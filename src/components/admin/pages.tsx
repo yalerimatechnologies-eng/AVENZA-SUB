@@ -13,29 +13,6 @@ const clean = (s: string) => s.replace(/[,()%*\\]/g, ' ').trim();
 const CUSTOMER_COLS = 'id,email,full_name,phone,state,role,status,wallet_balance,created_at';
 const Pill = ({ text, good }: { text: string; good?: boolean }) => <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${good ? 'bg-emerald-500/15 text-emerald-300' : 'bg-[#202B40] text-[#C8D2E1]'}`}>{text}</span>;
 
-export function Overview({ go }: { go: (id: string) => void }) {
-  const count = (table: string, filter?: [string, string]) => async () => {
-    let q = supabase.from(table).select('id', { count: 'exact', head: true });
-    if (filter) q = q.eq(filter[0], filter[1]);
-    const { count: c, error } = await q;
-    return { data: c, error } as { data: number | null; error: { message: string } | null };
-  };
-  const tiles = [
-    ['Customers', 'profiles', undefined, 'customers'], ['Pending transactions', 'transactions', ['status', 'PENDING'], 'failed'],
-    ['Failed transactions', 'transactions', ['status', 'FAILED'], 'failed'], ['Open tickets', 'support_tickets', ['status', 'open'], 'support'],
-  ] as const;
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-2">{tiles.map(([label, table, filter, to]) => <Tile key={label} label={label} load={count(table, filter as [string, string] | undefined)} onClick={() => go(to)} />)}</div>
-      <Awaiting title="Live provider and funding metrics" needs="Connect a VTU provider and a payment gateway. Their balances and volumes appear here after that." />
-    </>
-  );
-}
-function Tile({ label, load, onClick }: { label: string; load: () => Promise<{ data: number | null; error: { message: string } | null }>; onClick: () => void }) {
-  const q = useQuery(load);
-  return <button type="button" onClick={onClick} className="av-card av-press rounded-2xl p-3 text-left"><p className="text-[11px] text-[#8493AA]">{label}</p><p className="text-2xl font-black">{q.loading ? '…' : q.error ? '!' : q.data ?? 0}</p>{q.error && <p className="text-[10px] text-rose-300">Unavailable</p>}</button>;
-}
-
 export function Customers({ filter }: { filter: 'all' | 'suspended' | 'agents' }) {
   const [term, setTerm] = useState('');
   const [applied, setApplied] = useState('');
