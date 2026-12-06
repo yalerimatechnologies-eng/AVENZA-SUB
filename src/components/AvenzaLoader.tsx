@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { LOADER_MS } from '../lib/hold';
 
 interface AvenzaLoaderProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -78,6 +80,20 @@ export function AvenzaLoader({ size = 'md', message, className = '' }: AvenzaLoa
       )}
       <span className="sr-only">Loading</span>
     </div>
+  );
+}
+
+/** Full-screen loader with a progress bar that fills in exactly LOADER_MS. */
+export function BusyOverlay({ message = 'Please wait' }: { message?: string }) {
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 px-8 av-auth-bg" role="alertdialog" aria-busy="true" aria-label={message}>
+      <AvenzaLoader size="xl" message={message} />
+      <div className="h-1.5 w-56 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+        <div className="av-fill h-full rounded-full bg-gradient-to-r from-[#2878FF] to-[#21D4F3]" style={{ animationDuration: `${LOADER_MS}ms` }} />
+      </div>
+      <p className="text-[11px] text-[#8493AA]">Please do not close or refresh this page</p>
+    </div>,
+    document.body,
   );
 }
 

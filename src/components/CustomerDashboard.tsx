@@ -6,7 +6,7 @@ import { SERVICES, ServiceGrid, naira, type Customer, type Txn, type DataState }
 import * as P from './dashboard/pages';
 import { SupportFab } from './SupportFab';
 
-const SKELETON_MS = 6000; // shown once, right after sign-in
+const SKELETON_MS = 8000; // shown once, right after sign-in
 const FRESH = 'avenza_fresh_login';
 
 const TITLES: Record<string, string> = { services: 'All services', history: 'Transactions', receipt: 'Receipt', wallet: 'Wallet', fund: 'Add money', redeem: 'Redeem bonus', settings: 'Settings', security: 'Security', edit: 'Edit profile', password: 'Change password', beneficiaries: 'Beneficiaries', notifications: 'Notifications', support: 'Support', about: 'About' };

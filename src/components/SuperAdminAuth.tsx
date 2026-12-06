@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, ArrowRight, AlertTriangle, RefreshCw, Smartphone, ArrowLeft } from 'lucide-react';
 import { supabase, SUPER_ADMIN_EMAIL } from '../lib/supabase';
+import { BusyOverlay } from './AvenzaLoader';
+import { holdFor } from '../lib/hold';
 
 interface Props { onAdminAuthenticated?: (adminSession: unknown) => void }
 
@@ -36,6 +38,7 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
   const [factorId, setFactorId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [overlay, setOverlay] = useState('');
 
   const signIn = async (e: FormEvent) => {
     e.preventDefault(); setError(''); setBusy(true);
@@ -46,8 +49,8 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
       const { data: f, error: fe } = await supabase.auth.mfa.listFactors();
       if (fe) throw fe;
       const totp = f?.totp?.find((x) => x.status === 'verified');
-      if (totp) { setFactorId(totp.id); setStep('code'); } else onAdminAuthenticated?.(data.user);
-    } catch (x) { setError((x as Error).message || 'Sign-in failed.'); } finally { setBusy(false); }
+      if (totp) { setFactorId(totp.id); setStep('code'); } else { setOverlay('Signing you in'); await holdFor(async () => true); onAdminAuthenticated?.(data.user); }
+    } catch (x) { setError((x as Error).message || 'Sign-in failed.'); } finally { setBusy(false); setOverlay(''); }
   };
 
   const verify = async (e?: FormEvent) => {
@@ -59,8 +62,9 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
       if (ce) throw ce;
       const { data, error: ve } = await supabase.auth.mfa.verify({ factorId, challengeId: ch.id, code });
       if (ve) throw new Error('That code is wrong or expired. Use the newest code from your app.');
+      setOverlay('Unlocking dashboard'); await holdFor(async () => true);
       onAdminAuthenticated?.(data.user);
-    } catch (x) { setError((x as Error).message || 'Verification failed.'); setCode(''); } finally { setBusy(false); }
+    } catch (x) { setError((x as Error).message || 'Verification failed.'); setCode(''); } finally { setBusy(false); setOverlay(''); }
   };
 
   useEffect(() => { if (code.length === 6) verify(); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,6 +73,7 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
 
   return (
     <div className="w-full max-w-md mx-auto">
+      {overlay && <BusyOverlay message={overlay} />}
       <div className="av-card rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col items-center text-center gap-2">
           <img src="/avenza-logo.png" alt="AVENZA" className="h-14 w-14" />

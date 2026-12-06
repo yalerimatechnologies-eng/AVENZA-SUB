@@ -4,7 +4,8 @@ import { NIGERIAN_STATES, validateNigerianPhone, evaluatePasswordStrength, type 
 import { signInWithCustomerCredentials, signUpCustomer, requestPasswordReset, signInWithGoogleOAuth } from '../lib/auth-service';
 import { describePasskeyError, getPasskeyHint, passkeySupported, signInWithPasskey, type SensorState } from '../lib/biometrics';
 import { BiometricSensor } from './BiometricSensor';
-import { AvenzaLoader } from './AvenzaLoader';
+import { BusyOverlay } from './AvenzaLoader';
+import { holdFor } from '../lib/hold';
 import { HelpPills } from './SupportFab';
 
 export type AuthScreenMode = 'signin' | 'register' | 'forgot' | 'login' | 'forgot_password';
@@ -23,6 +24,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [overlay, setOverlay] = useState('');
   const [sensor, setSensor] = useState<SensorState>('idle');
   const [identifier, setIdentifier] = useState('');
   const [fullName, setFullName] = useState('');
@@ -40,33 +42,34 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
 
   const go = (m: Mode) => { setMode(m); setStep(1); setError(''); setNotice(''); setPassword(''); setConfirm(''); };
 
-  const attempt = async (task: () => Promise<void>) => {
-    setBusy(true); setError(''); setNotice('');
-    try { await task(); }
+  const attempt = async (task: () => Promise<(() => void) | void>, message = 'Please wait', hold = true) => {
+    setBusy(true); setError(''); setNotice(''); setOverlay(hold ? message : '');
+    try { const done = hold ? await holdFor(task) : await task(); if (typeof done === 'function') done(); }
     catch (e) {
       const message = (e as Error)?.message || 'Something went wrong. Please try again.';
       setError(/fetch|network/i.test(message) ? 'No connection. Check your network and try again.' : message);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setOverlay(''); }
   };
 
   const passkeyLogin = async () => {
     setBusy(true); setError(''); setNotice(''); setSensor('active');
     try {
       const user = await signInWithPasskey();
-      setSensor('success');
+      setSensor('success'); setOverlay('Signing you in');
+      await holdFor(async () => true);
       onAuthSuccess?.(user);
     } catch (e) {
       setSensor('error');
       setError(describePasskeyError(e));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setOverlay(''); }
   };
 
   const signIn = (e: FormEvent) => {
     e.preventDefault();
     attempt(async () => {
       const { user } = await signInWithCustomerCredentials(identifier.trim(), password);
-      onAuthSuccess?.(user);
-    });
+      return () => onAuthSuccess?.(user);
+    }, 'Signing you in');
   };
 
   const nextStep = () => {
@@ -89,18 +92,20 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
         phone: validateNigerianPhone(phone).formatted, state, accountTier: 'starter',
       });
       if (user?.identities && user.identities.length === 0) throw new Error('An account with this email already exists. Please sign in.');
-      if (session) return onAuthSuccess?.(user);
-      setPassword(''); setConfirm(''); setStep(1); setMode('signin'); setIdentifier(email.trim());
-      setNotice('Account created. Open the confirmation link sent to your email, then sign in.');
-    });
+      if (session) return () => onAuthSuccess?.(user);
+      return () => {
+        setPassword(''); setConfirm(''); setStep(1); setMode('signin'); setIdentifier(email.trim());
+        setNotice('Account created. Open the confirmation link sent to your email, then sign in.');
+      };
+    }, 'Creating your account');
   };
 
   const reset = (e: FormEvent) => {
     e.preventDefault();
     attempt(async () => {
       await requestPasswordReset(email);
-      setNotice('If that email has an account, a reset link is on its way.');
-    });
+      return () => setNotice('If that email has an account, a reset link is on its way.');
+    }, 'Sending your reset link');
   };
 
   const passwordField = (label: string, value: string, set: (v: string) => void, auto: string) => (
@@ -118,6 +123,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
 
   return (
     <div className="fixed inset-0 z-10 overflow-y-auto av-auth-bg">
+      {overlay && <BusyOverlay message={overlay} />}
       <div className="min-h-full w-full max-w-sm mx-auto px-5 py-8 flex flex-col justify-center gap-4">
         <div className="av-auth-card px-6 pt-7 pb-6 space-y-4">
           <div className="flex flex-col items-center text-center">
@@ -183,7 +189,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
           {mode !== 'forgot' && (
             <div className="space-y-2 border-t border-[#c4cfe0] pt-4">
               <div className="flex items-center justify-center gap-5">
-                <button type="button" disabled={busy} onClick={() => attempt(signInWithGoogleOAuth)} aria-label="Continue with Google" className="av-round av-press disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => attempt(signInWithGoogleOAuth, 'Opening Google', false)} aria-label="Continue with Google" className="av-round av-press disabled:opacity-50">
                   <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                     <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
@@ -204,7 +210,6 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
               )}
             </div>
           )}
-          {busy && sensor !== 'active' && <AvenzaLoader size="sm" />}
         </div>
 
         <HelpPills />

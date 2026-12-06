@@ -5,7 +5,8 @@ import { supabase, BUSINESS_CONTACT_EMAIL } from '../../lib/supabase';
 import { NIGERIAN_STATES, validateNigerianPhone } from '../../types/auth';
 import { PasskeyManager } from '../PasskeyManager';
 import { TwoFactorCard } from '../TwoFactor';
-import { AvenzaLoader } from '../AvenzaLoader';
+import { AvenzaLoader, BusyOverlay } from '../AvenzaLoader';
+import { holdFor } from '../../lib/hold';
 import { SERVICES, ServiceGrid, Icon3D, naira, type Customer, type Txn, type DataState, type Service } from './shared';
 import { BrandBadge } from './BrandBadge';
 import { WhatsAppRow } from '../SupportFab';
@@ -213,13 +214,13 @@ export function EditProfilePage({ user }: { user: Customer }) {
     const check = validateNigerianPhone(phone);
     if (name.trim().length < 3 || !check.isValid) return setNote('Enter your full name and a valid phone number.');
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ data: { full_name: name.trim(), phone: check.normalized, state } });
+    const { error } = await holdFor(() => supabase.auth.updateUser({ data: { full_name: name.trim(), phone: check.normalized, state } }));
     setBusy(false);
     if (error) return setNote(error.message);
     setNote('Saved. Reload the app to refresh your greeting.');
   };
   return (
-    <form onSubmit={save} className="space-y-3"><Label text="Full name"><input className={input} value={name} onChange={(e) => setName(e.target.value)} /></Label><Label text="Phone number"><input className={input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Label><Label text="State"><select className={input} value={state} onChange={(e) => setState(e.target.value)}>{NIGERIAN_STATES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Label><button disabled={busy} className={button}>{busy ? 'Saving…' : 'Save changes'}</button>{note && <Note>{note}</Note>}</form>
+    <form onSubmit={save} className="space-y-3">{busy && <BusyOverlay message="Saving your details" />}<Label text="Full name"><input className={input} value={name} onChange={(e) => setName(e.target.value)} /></Label><Label text="Phone number"><input className={input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Label><Label text="State"><select className={input} value={state} onChange={(e) => setState(e.target.value)}>{NIGERIAN_STATES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Label><button disabled={busy} className={button}>{busy ? 'Saving…' : 'Save changes'}</button>{note && <Note>{note}</Note>}</form>
   );
 }
 
@@ -227,14 +228,17 @@ export function PasswordPage() {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (password.length < 8 || password !== again) return setNote('Use at least 8 characters and make both entries match.');
-    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(true);
+    const { error } = await holdFor(() => supabase.auth.updateUser({ password }));
+    setBusy(false);
     if (error) return setNote(error.message);
     setPassword(''); setAgain(''); setNote('Password changed.');
   };
-  return <form onSubmit={save} className="space-y-3"><Label text="New password"><input className={input} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Label><Label text="Repeat new password"><input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Label><button className={button}>Change password</button>{note && <Note>{note}</Note>}</form>;
+  return <form onSubmit={save} className="space-y-3">{busy && <BusyOverlay message="Changing your password" />}<Label text="New password"><input className={input} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Label><Label text="Repeat new password"><input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Label><button className={button}>Change password</button>{note && <Note>{note}</Note>}</form>;
 }
 
 const CallRow = () => <a href={callUrl} className="av-card av-press rounded-2xl p-3 flex items-center gap-3 text-xs font-bold"><Phone className="w-5 h-5 text-[#25DDF5]" />Call support</a>;
