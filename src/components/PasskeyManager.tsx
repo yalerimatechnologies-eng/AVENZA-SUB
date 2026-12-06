@@ -11,6 +11,11 @@ export function PasskeyManager() {
   const [note, setNote] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const supported = passkeySupported();
+  const [sensor, setSensor] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!supported) return;
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(setSensor).catch(() => setSensor(false));
+  }, [supported]);
 
   const refresh = async () => {
     try { setItems((await listPasskeys()) as Item[]); }
@@ -42,6 +47,7 @@ export function PasskeyManager() {
           )}
         </div>
       </div>
+      {sensor === false && <p className="text-[11px] mt-2 font-semibold text-rose-700">No screen lock or fingerprint is available to this browser. Add a fingerprint in your phone settings and open AVENZA in Chrome.</p>}
       <p role="status" className="text-[11px] mt-2 text-[#33405A]">{note}</p>
       {items?.map((p) => (
         <div key={p.id} className="flex items-center justify-between gap-2 border-t border-[#C8D1DF] py-2 text-xs">

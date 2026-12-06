@@ -5,6 +5,7 @@ import { CustomerAuth } from './components/CustomerAuth';
 import { SuperAdminAuth } from './components/SuperAdminAuth';
 import { CustomerDashboard } from './components/CustomerDashboard';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
+import { MfaGate } from './components/TwoFactor';
 import { AvenzaLoader } from './components/AvenzaLoader';
 
 const toCustomer = (u: any) => ({
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
       navigate('/avenzascure-super-administrator');
       return;
     }
+    try { sessionStorage.setItem('avenza_fresh_login', '1'); } catch { /* skeleton is optional */ }
     setSessionUser(toCustomer(user));
     navigate('/');
   };
@@ -75,8 +77,8 @@ export const App: React.FC = () => {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-[#070B14] flex items-center justify-center">
-        <AvenzaLoader size="lg" message="Initializing AVENZA Security Gateway..." />
+      <div className="min-h-screen av-bg flex items-center justify-center">
+        <AvenzaLoader size="lg" message="Starting AVENZA" />
       </div>
     );
   }
@@ -106,10 +108,9 @@ export const App: React.FC = () => {
           path="/"
           element={
             sessionUser ? (
-              <CustomerDashboard
-                user={sessionUser}
-                onSignOut={handleCustomerSignOut}
-              />
+              <MfaGate onSignOut={handleCustomerSignOut}>
+                <CustomerDashboard user={sessionUser} onSignOut={handleCustomerSignOut} />
+              </MfaGate>
             ) : (
               <Navigate to="/login" replace />
             )

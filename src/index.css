@@ -52,13 +52,6 @@ body {
 .av-press:hover { border-color: rgba(32, 223, 255, 0.45); }
 .av-safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
 
-/* Loader */
-.av-ring { stroke-dasharray: 100; animation: av-draw 0.9s ease-out both; }
-.av-orbit { transform-origin: 50px 50px; animation: av-spin 1.1s linear infinite; }
-.av-logo { animation: av-in 0.5s ease-out both; }
-.av-sweep { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(32, 223, 255, 0.35) 50%, transparent 65%); transform: translateX(-100%); animation: av-sweep 1.8s ease-in-out infinite; }
-.av-bar { width: 7rem; height: 3px; overflow: hidden; border-radius: 9px; background: #202B40; }
-.av-bar span { display: block; width: 40%; height: 100%; background: linear-gradient(90deg, #1648D8, #20DFFF); animation: av-slide 1.2s ease-in-out infinite; }
 @keyframes av-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes av-spin { to { transform: rotate(360deg); } }
 @keyframes av-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
@@ -98,20 +91,34 @@ body {
 }
 .av-hero { background: repeating-radial-gradient(circle at 105% -10%, transparent 0 34px, rgba(255,255,255,.07) 34px 35px), linear-gradient(145deg, #2f7dff 0%, #1648D8 35%, #102448 100%); box-shadow: 0 16px 30px -18px #287BFF, inset 0 -1px 0 rgba(200,209,223,.45); }
 .av-glass { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.08)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 10px -4px rgba(0,0,0,.6); }
-.av-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; padding: .75rem .25rem; border-radius: 1.1rem; background: linear-gradient(170deg, rgba(41,60,98,.85), rgba(13,20,36,.95)); border: 1px solid rgba(200,209,223,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 4px 0 #050912, 0 12px 18px -10px #000; transition: transform .12s ease, box-shadow .12s ease; }
-button.av-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 #050912; }
-.av-3d { position: relative; display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: 1rem; color: #fff; background: linear-gradient(145deg, var(--a), var(--b)); box-shadow: 0 5px 0 var(--c), 0 10px 14px -4px rgba(0,0,0,.65), inset 0 2px 1px rgba(255,255,255,.6), inset 0 -4px 7px rgba(0,0,0,.25); margin-bottom: 5px; }
-.av-3d::before { content: ''; position: absolute; inset: 3px 5px 52% 5px; border-radius: 999px; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.04)); }
-.av-3d svg { position: relative; filter: drop-shadow(0 2px 1px rgba(0,0,0,.45)); }
-.av-3d-blue { --a: #6aa8ff; --b: #1648D8; --c: #0c2a80; }
-.av-3d-cyan { --a: #7cf1ff; --b: #0891b2; --c: #075469; }
-.av-3d-violet { --a: #c4a1ff; --b: #6d28d9; --c: #3f1785; }
-.av-3d-gold { --a: #ffe08a; --b: #d98206; --c: #854d0e; }
-.av-3d-green { --a: #7ef0b2; --b: #059669; --c: #065f46; }
-.av-3d-rose { --a: #ff9db0; --b: #e11d48; --c: #881337; }
-.av-3d-silver { --a: #f7f9fd; --b: #6f7f9c; --c: #3b475e; }
+.av-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; padding: .7rem .25rem; border-radius: 1.1rem; background: #121c31; border: 1px solid rgba(200,209,223,.12); box-shadow: 0 3px 0 #060b16; transition: transform .12s ease; }
+button.av-tile:active { transform: translateY(2px); }
+.av-3d { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: .9rem; color: #fff; background: linear-gradient(160deg, var(--a), var(--b)); box-shadow: 0 3px 0 var(--c), 0 7px 10px -5px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35); margin-bottom: 3px; }
+.av-3d svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.av-3d-blue { --a: #4b8ff5; --b: #1648D8; --c: #0c2a80; }
+.av-3d-cyan { --a: #2cc3da; --b: #0891b2; --c: #075469; }
+.av-3d-violet { --a: #9a72ee; --b: #6d28d9; --c: #3f1785; }
+.av-3d-gold { --a: #eeb23c; --b: #d98206; --c: #854d0e; }
+.av-3d-green { --a: #2fbd82; --b: #059669; --c: #065f46; }
+.av-3d-rose { --a: #ee5c76; --b: #e11d48; --c: #881337; }
+.av-3d-silver { --a: #aab6cc; --b: #6f7f9c; --c: #3b475e; }
 
 /* Login fingerprint button */
 .av-scan { position: relative; display: inline-flex; border-radius: 999px; }
 .av-scan::after { content: ''; position: absolute; left: 20%; right: 20%; top: 20%; height: 2px; background: #25DDF5; box-shadow: 0 0 10px 2px rgba(37,221,245,.8); animation: av-line 2s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes av-line { to { top: 74%; } }
+
+/* Wallet card, actions and bottom bar */
+.av-wallet { position: relative; overflow: hidden; border: 1px solid rgba(200,209,223,.35); background: radial-gradient(120% 90% at 100% 0%, rgba(37,221,245,.22), transparent 55%), repeating-linear-gradient(115deg, transparent 0 22px, rgba(200,209,223,.045) 22px 23px), linear-gradient(135deg, #1b2b4d 0%, #0b1226 55%, #12306b 100%); box-shadow: 0 18px 28px -18px #000, inset 0 1px 0 rgba(255,255,255,.18); }
+.av-wallet::after { content: ''; position: absolute; right: -60px; bottom: -90px; width: 200px; height: 200px; border-radius: 50%; border: 18px solid rgba(40,123,255,.16); pointer-events: none; }
+.av-chip { width: 38px; height: 28px; border-radius: 6px; background: linear-gradient(90deg, transparent 32%, #5e6c86 32% 35%, transparent 35% 65%, #5e6c86 65% 68%, transparent 68%), linear-gradient(0deg, transparent 47%, #5e6c86 47% 53%, transparent 53%), linear-gradient(135deg, #fff, #c8d1df 45%, #8996ab); }
+.av-action { display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .85rem; color: #fff; background: linear-gradient(160deg, #3f86f7, #1648D8); box-shadow: 0 3px 0 #0c2a80, inset 0 1px 0 rgba(255,255,255,.3); }
+.av-nav { background: #0f182b; border-top: 1px solid rgba(200,209,223,.2); box-shadow: 0 -10px 24px -14px #000; }
+.av-skel { background: linear-gradient(100deg, #131d33 30%, #23324f 50%, #131d33 70%) 0 0 / 250% 100%; animation: av-shimmer 1.3s linear infinite; }
+@keyframes av-shimmer { to { background-position: -250% 0; } }
+
+/* Logo assembly loader */
+.av-piece { position: absolute; width: 33.5%; height: 33.5%; background-image: url('/avenza.png'); background-size: 300% 300%; animation: av-assemble 2.2s cubic-bezier(.3,.7,.2,1) infinite both; }
+@keyframes av-assemble { 0% { transform: translate(var(--x), var(--y)) scale(.5); opacity: 0; } 35%, 80% { transform: none; opacity: 1; } 100% { transform: translate(calc(var(--x) * .4), calc(var(--y) * .4)) scale(.8); opacity: 0; } }
+.av-orbit-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, #287BFF 75%, #25DDF5 92%, #fff 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: av-spin 1.5s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .av-piece { animation: none !important; } }

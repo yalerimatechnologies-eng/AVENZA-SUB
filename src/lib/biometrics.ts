@@ -28,7 +28,8 @@ export function describePasskeyError(err: unknown): string {
   if (/webauthn_credential_not_found/.test(text)) return 'This fingerprint login was removed or is no longer valid. Sign in with your password.';
   if (/webauthn_credential_exists/.test(text)) return 'This device already has a passkey for your account.';
   if (/too_many_passkeys/.test(text)) return 'Passkey limit reached. Remove an old one first.';
-  return e.message || 'Passkey request failed.';
+  if (/SecurityError|rp.?id|origin/i.test(text)) return `This address (${window.location.origin}) is not allowed. Add it under Supabase passkey settings.`;
+  return `Fingerprint request failed: ${e.message || e.code || 'unknown error'}`;
 }
 
 export async function signInWithPasskey() {

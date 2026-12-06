@@ -128,6 +128,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 export async function signInWithGoogleOAuth(): Promise<void> {
+  try { sessionStorage.setItem('avenza_fresh_login', '1'); } catch { /* optional */ }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
