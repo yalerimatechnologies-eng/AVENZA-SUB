@@ -4,11 +4,13 @@ export interface Customer { id?: string; email?: string; fullName?: string; phon
 export interface Txn { id: string; reference: string; service_category: string; service_provider?: string; target_account?: string; amount: number; status: string; created_at: string }
 export type DataState = 'loading' | 'ready' | 'error';
 
-export interface Service { name: string; icon: typeof Zap; tone: string; group: 'Telecom' | 'Bills' | 'Education' | 'Money'; providers: string[]; target: string; amount?: boolean }
+export interface Service { name: string; icon: typeof Zap; tone: string; group: 'Telecom' | 'Bills' | 'Education' | 'Money'; providers: string[]; target: string; amount?: boolean; kind: 'telecom' | 'power' | 'tv' | 'exam' | 'generic'; blurb: string }
 
-const NETWORKS = ['MTN', 'Airtel', 'Glo', '9mobile'];
+export const NETWORKS = ['MTN', 'Airtel', 'Glo', '9mobile'];
 const phone = 'Phone number';
-const s = (name: string, icon: typeof Zap, tone: string, group: Service['group'], providers: string[], target: string, amount = true): Service => ({ name, icon, tone, group, providers, target, amount });
+const KIND: Record<string, Service['kind']> = { Data: 'telecom', Airtime: 'telecom', 'Airtime Swap': 'telecom', Electricity: 'power', 'Cable TV': 'tv', 'Exam PIN': 'exam' };
+const BLURB: Record<string, string> = { Data: 'Top up data for any network.', Airtime: 'Instant airtime for any phone.', Electricity: 'Prepaid or postpaid meter payments.', 'Cable TV': 'Renew your decoder subscription.', 'Exam PIN': 'Result checker and registration PINs.' };
+const s = (name: string, icon: typeof Zap, tone: string, group: Service['group'], providers: string[], target: string, amount = true): Service => ({ name, icon, tone, group, providers, target, amount, kind: KIND[name] ?? 'generic', blurb: BLURB[name] ?? 'Coming soon. Details can be reviewed now.' });
 
 export const SERVICES: Service[] = [
   s('Data', RadioTower, 'blue', 'Telecom', NETWORKS, phone),

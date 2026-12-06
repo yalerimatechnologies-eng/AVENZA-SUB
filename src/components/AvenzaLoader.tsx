@@ -10,7 +10,22 @@ const boxes = { sm: 64, md: 96, lg: 150, xl: 184 };
 // Where each of the nine logo pieces flies in from (percent of a piece)
 const FROM = [[-90, -90], [0, -130], [90, -90], [-130, 0], [0, 0], [130, 0], [-90, 90], [0, 130], [90, 90]];
 
+let measured: { ms: number; at: number } | null = null;
+async function measure() {
+  if (measured && Date.now() - measured.at < 20000) return;
+  try {
+    const t = performance.now();
+    await fetch(`/avenza-logo.png?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.blob());
+    measured = { ms: performance.now() - t, at: Date.now() };
+  } catch { /* offline: keep estimate */ }
+}
+
 function readNetwork() {
+  if (navigator.onLine && measured) {
+    const s = Math.min(4.5, Math.max(1.4, 0.9 + measured.ms / 450));
+    const label = measured.ms < 400 ? 'Fast connection' : measured.ms < 1200 ? 'Average connection' : 'Slow connection';
+    return { label: `${label} · ${Math.round(measured.ms)} ms`, seconds: s };
+  }
   const c = (navigator as { connection?: { effectiveType?: string; downlink?: number } }).connection;
   if (!navigator.onLine) return { label: 'Offline. Waiting for internet', seconds: 4.5 };
   if (!c?.effectiveType) return { label: 'Connecting', seconds: 2.2 };
@@ -24,6 +39,7 @@ export function AvenzaLoader({ size = 'md', message, className = '' }: AvenzaLoa
   const [net, setNet] = useState(readNetwork);
   useEffect(() => {
     const update = () => setNet(readNetwork());
+    measure().then(update);
     const c = (navigator as { connection?: EventTarget }).connection;
     window.addEventListener('online', update);
     window.addEventListener('offline', update);

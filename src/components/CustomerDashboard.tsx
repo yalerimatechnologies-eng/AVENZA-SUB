@@ -4,6 +4,7 @@ import { Bell, Headphones, UserRound, Eye, EyeOff, Plus, Gift, ArrowLeft, Chevro
 import { supabase } from '../lib/supabase';
 import { SERVICES, ServiceGrid, naira, type Customer, type Txn, type DataState } from './dashboard/shared';
 import * as P from './dashboard/pages';
+import { SupportFab } from './SupportFab';
 
 const SKELETON_MS = 6000; // shown once, right after sign-in
 const FRESH = 'avenza_fresh_login';
@@ -80,11 +81,11 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
         <button type="button" onClick={() => go('support')} aria-label="Support" className={round}><Headphones className="w-5 h-5" /></button>
       </header>
 
-      <main className="max-w-lg mx-auto px-4 pt-2 space-y-4" style={{ paddingBottom: 'calc(6.5rem + env(safe-area-inset-bottom))' }}>
+      <main className="max-w-lg mx-auto px-4 pt-2 space-y-4" style={{ paddingBottom: 'calc(10rem + env(safe-area-inset-bottom))' }}>
         {view === 'home' && (
           <>
             <section aria-label="Wallet" className="av-wallet rounded-[1.6rem] p-5">
-              <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-xs font-black tracking-[0.25em] av-silver-text"><img src="/avenza.png" alt="" className="w-8 h-8 object-contain" />AVENZA</span><span className="av-chip" aria-hidden="true" /></div>
+              <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-xs font-black tracking-[0.25em] av-silver-text"><img src="/avenza-logo.png" alt="" className="w-8 h-8 object-contain" />AVENZA</span><span className="av-chip" aria-hidden="true" /></div>
               <button type="button" onClick={toggle} aria-pressed={hidden} className="mt-4 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[#C8D1DF]">Available balance {hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
               <p className="text-[2rem] leading-tight font-black text-white truncate">{money}</p>
               <div className="mt-3 flex justify-between gap-3 text-[11px] text-[#8996AB]"><span className="truncate uppercase tracking-wider text-[#C8D1DF]">{user.fullName}</span><span className="shrink-0">Bonus ₦ —</span></div>
@@ -103,7 +104,7 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
           </>
         )}
         {view === 'services' && <P.ServicesPage go={go} />}
-        {service && <P.ServicePage key={service.name} service={service} />}
+        {service && <P.ServicePage key={service.name} service={service} userId={user.id} />}
         {view === 'history' && <P.TransactionsPage items={txns} state={state} retry={load} onPick={receipt} />}
         {view === 'receipt' && <P.ReceiptPage txn={txns.find((t) => t.id === id)} />}
         {(view === 'wallet' || view === 'fund' || view === 'redeem') && <P.WalletPage money={money} mode={view} />}
@@ -117,6 +118,8 @@ export function CustomerDashboard({ user, onSignOut }: { user: Customer; onSignO
         {view === 'support' && <P.SupportPage />}
         {view === 'about' && <P.AboutPage />}
       </main>
+
+      <SupportFab raised />
 
       <nav aria-label="Main" className="av-nav fixed bottom-0 inset-x-0 z-40 max-w-lg mx-auto grid grid-cols-4 rounded-t-3xl px-2 pt-2 av-safe-bottom">
         {NAV.map(([key, label, Icon]) => (

@@ -118,7 +118,26 @@ button.av-tile:active { transform: translateY(2px); }
 @keyframes av-shimmer { to { background-position: -250% 0; } }
 
 /* Logo assembly loader */
-.av-piece { position: absolute; width: 33.5%; height: 33.5%; background-image: url('/avenza.png'); background-size: 300% 300%; animation: av-assemble 2.2s cubic-bezier(.3,.7,.2,1) infinite both; }
+.av-piece { position: absolute; width: 33.5%; height: 33.5%; background-image: url('/avenza-logo.png'); background-size: 300% 300%; animation: av-assemble 2.2s cubic-bezier(.3,.7,.2,1) infinite both; }
 @keyframes av-assemble { 0% { transform: translate(var(--x), var(--y)) scale(.5); opacity: 0; } 35%, 80% { transform: none; opacity: 1; } 100% { transform: translate(calc(var(--x) * .4), calc(var(--y) * .4)) scale(.8); opacity: 0; } }
 .av-orbit-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, #287BFF 75%, #25DDF5 92%, #fff 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: av-spin 1.5s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .av-piece { animation: none !important; } }
+
+/* Support, badges and page heroes */
+.av-fab { width: 3.4rem; height: 3.4rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(160deg, #3f86f7, #1648D8); border: 2px solid rgba(247,250,255,.85); box-shadow: 0 4px 0 #0c2a80, 0 12px 20px -8px #000; }
+.av-fab:active { transform: translateY(2px); }
+.av-fab-pill { display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; border-radius: 999px; font-size: .75rem; font-weight: 800; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.45), 0 10px 16px -8px #000; }
+.av-fab-wa { background: linear-gradient(160deg, #2fbd82, #059669); }
+.av-fab-call { background: linear-gradient(160deg, #4b8ff5, #1648D8); }
+.av-wa-row { display: flex; align-items: center; gap: .75rem; padding: .7rem .9rem; border-radius: 1rem; color: #fff; background: linear-gradient(160deg, #0f6b50, #0a4a38); border: 1px solid rgba(47,189,130,.55); box-shadow: 0 3px 0 #052e22; }
+.av-wa-icon { width: 2.4rem; height: 2.4rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #3fd391, #059669); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.av-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: linear-gradient(160deg, #fff, #c8d1df); color: #102448; overflow: hidden; padding: 2px; box-shadow: inset 0 -2px 3px rgba(0,0,0,.15); }
+.av-provider { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .55rem .25rem; min-height: 4.2rem; border-radius: .9rem; background: #0b1226; border: 1px solid rgba(200,209,223,.14); }
+.av-provider.is-on { border-color: #25DDF5; background: #12306b; box-shadow: 0 0 0 1px #25DDF5; }
+.av-quick { padding: .65rem 0; border-radius: .8rem; font-size: .8rem; font-weight: 800; background: #0b1226; border: 1px solid rgba(200,209,223,.14); }
+.av-quick.is-on { background: #1648D8; border-color: #25DDF5; }
+.av-hero-card { position: relative; overflow: hidden; border-radius: 1.4rem; padding: 1.1rem 1.2rem; color: #fff; background: linear-gradient(135deg, var(--h1), var(--h2)); box-shadow: 0 14px 22px -16px var(--h1), inset 0 1px 0 rgba(255,255,255,.25); }
+.av-hero-card::after { content: ''; position: absolute; right: -40px; top: -40px; width: 130px; height: 130px; border-radius: 50%; border: 14px solid rgba(255,255,255,.1); }
+.av-hero-bg { position: absolute; right: 14px; bottom: 8px; width: 64px; height: 64px; opacity: .22; }
+.av-hero-blue { --h1: #2f7dff; --h2: #102448; } .av-hero-cyan { --h1: #0aa7c4; --h2: #0b2a4a; } .av-hero-violet { --h1: #7c4fe0; --h2: #1a1450; }
+.av-hero-gold { --h1: #d99a1c; --h2: #4a2e08; } .av-hero-green { --h1: #1fa874; --h2: #0a3a34; } .av-hero-rose { --h1: #e0476a; --h2: #4a1030; } .av-hero-silver { --h1: #6f7f9c; --h2: #1c2740; }
