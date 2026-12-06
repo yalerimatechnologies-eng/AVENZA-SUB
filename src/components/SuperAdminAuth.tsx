@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ShieldCheck, Lock, Mail, Eye, EyeOff, ArrowRight, AlertTriangle, RefreshCw, Smartphone, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, Smartphone, ArrowLeft, Lock, Timer } from 'lucide-react';
 import { supabase, SUPER_ADMIN_EMAIL } from '../lib/supabase';
 import { BusyOverlay } from './AvenzaLoader';
 import { holdFor } from '../lib/hold';
@@ -23,7 +23,7 @@ function OtpBoxes({ value, onChange, disabled }: { value: string; onChange: (v: 
           aria-label={`Digit ${i + 1}`} value={value[i] ?? ''} onChange={(e) => set(i, e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Backspace' && !value[i] && i > 0) refs.current[i - 1]?.focus(); }}
           onPaste={(e) => { e.preventDefault(); const d = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); onChange(d); refs.current[Math.min(d.length, 5)]?.focus(); }}
-          className="av-field h-14 w-full min-w-0 rounded-xl text-center text-xl font-black outline-none focus:ring-2 focus:ring-[#2878FF]" />
+          className="av-auth-input !px-0 h-14 w-full min-w-0 text-center !text-xl font-black" />
       ))}
     </div>
   );
@@ -39,6 +39,7 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [overlay, setOverlay] = useState('');
+  const [info] = useState(() => { try { const n = sessionStorage.getItem('avenza_notice') ?? ''; sessionStorage.removeItem('avenza_notice'); return n; } catch { return ''; } });
 
   const signIn = async (e: FormEvent) => {
     e.preventDefault(); setError(''); setBusy(true);
@@ -72,38 +73,44 @@ export const SuperAdminAuth = ({ onAdminAuthenticated }: Props) => {
   const back = async () => { await supabase.auth.signOut(); setStep('credentials'); setCode(''); setPassword(''); setError(''); };
 
   return (
-    <div className="w-full max-w-md mx-auto">
+    <div className="fixed inset-0 z-10 overflow-y-auto av-auth-bg">
       {overlay && <BusyOverlay message={overlay} />}
-      <div className="av-card rounded-3xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col items-center text-center gap-2">
-          <img src="/avenza-logo.png" alt="AVENZA" className="h-14 w-14" />
-          <span className="rounded-full border border-[#21D4F3]/40 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#21D4F3]">Restricted operations</span>
-          <h1 className="text-2xl font-black text-white">Super Administrator</h1>
-          <ol className="flex items-center gap-2 text-[11px] text-[#8493AA]" aria-label="Progress">
-            <li className={`flex items-center gap-1 ${step === 'credentials' ? 'font-bold text-white' : ''}`}><Lock className="h-3.5 w-3.5" />Password</li>
-            <li aria-hidden="true">›</li>
-            <li className={`flex items-center gap-1 ${step === 'code' ? 'font-bold text-white' : ''}`}><Smartphone className="h-3.5 w-3.5" />Authenticator</li>
-          </ol>
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-4 px-4 py-8">
+        <div className="av-auth-card space-y-5 px-7 pb-8 pt-9">
+          <div className="flex flex-col items-center text-center">
+            <img src="/avenza-logo.png" alt="AVENZA logo" className="h-24 w-24 object-contain drop-shadow-[0_8px_10px_rgba(18,59,128,.35)]" />
+            <h1 className="mt-3 pl-[0.32em] text-3xl font-black tracking-[0.32em] text-[#070B18]">AVENZA</h1>
+            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#0b1a3a] px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#21D4F3]"><ShieldCheck className="h-3.5 w-3.5" />Super Administrator</span>
+            <ol className="mt-3 flex items-center gap-2 text-[11px] text-[#4a5870]" aria-label="Progress">
+              <li className={`flex items-center gap-1 ${step === 'credentials' ? 'font-bold text-[#0b1226]' : ''}`}><Lock className="h-3.5 w-3.5" />Password</li>
+              <li aria-hidden="true">›</li>
+              <li className={`flex items-center gap-1 ${step === 'code' ? 'font-bold text-[#0b1226]' : ''}`}><Smartphone className="h-3.5 w-3.5" />Authenticator</li>
+            </ol>
+          </div>
+
+          {info && !error && <p role="status" className="flex gap-2 rounded-xl bg-blue-100 p-2.5 text-xs text-[#123B80]"><Timer className="h-4 w-4 shrink-0" />{info}</p>}
+          {error && <p role="alert" className="flex gap-2 rounded-xl bg-rose-100 p-2.5 text-xs text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</p>}
+
+          {step === 'credentials' ? (
+            <form onSubmit={signIn} className="space-y-4">
+              <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Administrator email" placeholder="Administrator email" className="av-auth-input" />
+              <div className="relative">
+                <input type={show ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" placeholder="Password" className="av-auth-input pr-16" />
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-3 text-xs font-bold text-[#1648D8]">{show ? 'Hide' : 'Show'}</button>
+              </div>
+              <button disabled={busy} className="av-auth-btn">{busy ? 'Checking…' : 'Continue'}</button>
+            </form>
+          ) : (
+            <form onSubmit={verify} className="space-y-4">
+              <p className="text-center text-xs text-[#4a5870]">Open your authenticator app and enter the 6-digit code for AVENZA. It submits by itself.</p>
+              <OtpBoxes value={code} onChange={setCode} disabled={busy} />
+              <button disabled={busy || code.length !== 6} className="av-auth-btn">{busy ? 'Verifying…' : 'Unlock dashboard'}</button>
+              <button type="button" onClick={back} className="mx-auto flex items-center gap-1 av-auth-link"><ArrowLeft className="h-3.5 w-3.5" />Use a different account</button>
+            </form>
+          )}
+
+          <p className="text-center text-[11px] text-[#4a5870]">First time? Sign in with your password, then turn on your authenticator app on the next screen.</p>
         </div>
-
-        {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
-
-        {step === 'credentials' ? (
-          <form onSubmit={signIn} className="space-y-3">
-            <label className="av-field flex items-center gap-2 rounded-xl px-3"><Mail className="h-4 w-4 text-[#8493AA]" /><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Administrator email" placeholder="Administrator email" className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none" /></label>
-            <label className="av-field flex items-center gap-2 rounded-xl px-3"><Lock className="h-4 w-4 text-[#8493AA]" /><input type={show ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" placeholder="Password" className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none" /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="p-1 text-[#8493AA]">{show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></label>
-            <button disabled={busy} className="av-primary flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-60">{busy ? <><RefreshCw className="h-4 w-4 animate-spin" />Checking</> : <>Continue<ArrowRight className="h-4 w-4" /></>}</button>
-          </form>
-        ) : (
-          <form onSubmit={verify} className="space-y-4">
-            <p className="text-center text-xs text-[#C8D2E1]">Open your authenticator app and enter the 6-digit code for AVENZA. It submits by itself.</p>
-            <OtpBoxes value={code} onChange={setCode} disabled={busy} />
-            <button disabled={busy || code.length !== 6} className="av-primary flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-50">{busy ? <><RefreshCw className="h-4 w-4 animate-spin" />Verifying</> : <>Unlock dashboard<ShieldCheck className="h-4 w-4" /></>}</button>
-            <button type="button" onClick={back} className="mx-auto flex items-center gap-1 text-xs text-[#8493AA]"><ArrowLeft className="h-3.5 w-3.5" />Use a different account</button>
-          </form>
-        )}
-
-        <p className="text-center text-[10px] text-[#8493AA]">First time? Sign in with your password, then turn on your authenticator app on the next screen.</p>
       </div>
     </div>
   );

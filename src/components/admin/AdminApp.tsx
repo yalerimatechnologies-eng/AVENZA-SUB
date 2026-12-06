@@ -2,12 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   LayoutDashboard, Users, UserX, Store, KeyRound, Wallet, Landmark, Smartphone, Wifi, Zap, Tv, GraduationCap, BookOpen, ClipboardCheck, School,
   Plug, Gauge, Activity, AlertTriangle, Percent, Gift, LifeBuoy, Megaphone, ScrollText, Fingerprint, Webhook, Database, FileBarChart, Settings, Rocket,
-  Menu, X, LogOut, ShieldAlert, ChevronRight, ReceiptText, type LucideIcon,
+  Menu, X, LogOut, ShieldAlert, ChevronRight, ReceiptText, UserRound, type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AvenzaLoader } from '../AvenzaLoader';
 import { TwoFactorCard } from '../TwoFactor';
 import { Awaiting } from './ui';
+import { ConfirmSignOut } from '../ConfirmSignOut';
+import { ProfileSheet } from './ProfileSheet';
 import * as P from './pages';
 import { Overview } from './Overview';
 
@@ -72,7 +74,11 @@ function Page({ id, go }: { id: string; go: (id: string) => void }): ReactNode {
   }
 }
 
-export function AdminApp({ onSignOut }: { adminSession?: unknown; onSignOut: () => void }) {
+export function AdminApp({ adminSession, onSignOut }: { adminSession?: unknown; onSignOut: () => void }) {
+  const adminEmail = (adminSession as { email?: string } | null | undefined)?.email ?? '';
+  const [profile, setProfile] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [aal, setAal] = useState<'checking' | 'ok' | 'setup' | 'error'>('checking');
   const [id, setId] = useState('overview');
   const [open, setOpen] = useState(false);
@@ -97,16 +103,20 @@ export function AdminApp({ onSignOut }: { adminSession?: unknown; onSignOut: () 
 
   return (
     <div className="min-h-screen text-slate-100">
-      <header className="sticky top-0 z-30 flex items-center gap-2 bg-[#070B18]/95 border-b border-[#C8D2E1]/15 px-3 py-2.5" style={{ paddingTop: 'calc(.6rem + env(safe-area-inset-top))' }}>
-        <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="av-card w-10 h-10 rounded-xl flex items-center justify-center"><Menu className="w-5 h-5" /></button>
-        <div className="min-w-0 flex-1"><p className="text-[10px] uppercase tracking-wider text-[#21D4F3]">AVENZA Operations</p><h1 className="truncate text-sm font-extrabold">{current.label}</h1></div>
-        <button type="button" onClick={onSignOut} aria-label="Sign out" className="av-card w-10 h-10 rounded-xl flex items-center justify-center text-rose-300"><LogOut className="w-5 h-5" /></button>
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#C8D2E1]/20 bg-gradient-to-r from-[#070B18] via-[#0a1a3d] to-[#123B80] px-3 py-2.5" style={{ paddingTop: 'calc(.6rem + env(safe-area-inset-top))' }}>
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="av-card flex h-11 w-11 items-center justify-center rounded-2xl"><Menu className="h-5 w-5" /></button>
+        <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-widest text-[#21D4F3]">AVENZA Operations</p><h1 className="truncate text-base font-extrabold">{current.label}</h1></div>
+        <button type="button" onClick={() => setProfile(true)} aria-label="Open administrator profile" className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#C8D2E1]/70 bg-gradient-to-b from-[#2b5fb8] to-[#0b1a3a] text-white shadow-[0_3px_0_#050912]"><UserRound className="h-5 w-5" /></button>
       </header>
+
+      {profile && <ProfileSheet email={adminEmail} onClose={() => setProfile(false)} onSecurity={() => { setProfile(false); go('authsettings'); }} onSignOut={() => { setProfile(false); setAsking(true); }} />}
+      {asking && <ConfirmSignOut admin busy={leaving} onCancel={() => setAsking(false)} onConfirm={() => { setLeaving(true); onSignOut(); }} />}
 
       {open && <div className="fixed inset-0 z-40 bg-black/60" onClick={() => setOpen(false)} aria-hidden="true" />}
       <aside aria-label="Navigation" className={`fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-[#0b1226] border-r border-[#C8D2E1]/20 p-3 space-y-3 transition-transform ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between"><span className="flex items-center gap-2 font-black"><img src="/avenza-logo.png" alt="" className="w-8 h-8" />AVENZA</span><button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="p-2"><X className="w-5 h-5" /></button></div>
         {GROUPS.map((g) => <div key={g.name}><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8493AA]">{g.name}</p>{g.items.map((i) => { const Icon = i.icon; return <button key={i.id} type="button" onClick={() => go(i.id)} aria-current={i.id === id ? 'page' : undefined} className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-left ${i.id === id ? 'av-pearl text-[#080D1A]' : 'text-[#C8D2E1]'}`}><Icon className="w-4 h-4 shrink-0" /><span className="flex-1">{i.label}</span><ChevronRight className="w-3.5 h-3.5 opacity-50" /></button>; })}</div>)}
+        <button type="button" onClick={() => { setOpen(false); setAsking(true); }} className="mt-2 flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-rose-300"><LogOut className="h-4 w-4" />Sign out</button>
       </aside>
 
       <main key={id} className="max-w-2xl mx-auto p-3 space-y-3 av-page-in" style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}><Page id={id} go={go} /></main>

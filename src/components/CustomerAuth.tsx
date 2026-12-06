@@ -23,7 +23,7 @@ export function CustomerAuth({ initialMode = 'signin', onAuthSuccess }: Props) {
   const [step, setStep] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => { try { const n = sessionStorage.getItem('avenza_notice') ?? ''; sessionStorage.removeItem('avenza_notice'); return n; } catch { return ''; } });
   const [overlay, setOverlay] = useState('');
   const [sensor, setSensor] = useState<SensorState>('idle');
   const [identifier, setIdentifier] = useState('');

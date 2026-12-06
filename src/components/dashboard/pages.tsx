@@ -7,6 +7,7 @@ import { PasskeyManager } from '../PasskeyManager';
 import { TwoFactorCard } from '../TwoFactor';
 import { AvenzaLoader, BusyOverlay } from '../AvenzaLoader';
 import { holdFor } from '../../lib/hold';
+import { ConfirmSignOut } from '../ConfirmSignOut';
 import { SERVICES, ServiceGrid, Icon3D, naira, type Customer, type Txn, type DataState, type Service } from './shared';
 import { BrandBadge } from './BrandBadge';
 import { WhatsAppRow } from '../SupportFab';
@@ -184,8 +185,11 @@ export function BeneficiariesPage({ userId }: { userId?: string }) {
 }
 
 export function SettingsPage({ user, go, onSignOut }: { user: Customer; go: Go; onSignOut: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   return (
     <>
+      {asking && <ConfirmSignOut busy={leaving} onCancel={() => setAsking(false)} onConfirm={() => { setLeaving(true); onSignOut(); }} />}
       <Hero tone="violet" icon={Settings} title="Settings" text="Your profile, security and help." />
       <div className="av-card rounded-3xl p-4 flex items-center gap-3"><Icon3D icon={UserRound} tone="silver" /><div className="min-w-0"><p className="font-bold">{user.fullName}</p><p className="truncate text-xs text-[#8996AB]">{user.email}</p></div></div>
       <Row icon={UserRound} text="Edit profile" onClick={() => go('edit')} />
@@ -196,7 +200,7 @@ export function SettingsPage({ user, go, onSignOut }: { user: Customer; go: Go; 
       <Row icon={Bell} text="Notifications" onClick={() => go('notifications')} />
       <Row icon={Mail} text="Help and support" onClick={() => go('support')} />
       <Row icon={Info} text="About AVENZA" onClick={() => go('about')} />
-      <Row icon={LogOut} text="Sign out" onClick={onSignOut} danger />
+      <Row icon={LogOut} text="Sign out" onClick={() => setAsking(true)} danger />
     </>
   );
 }

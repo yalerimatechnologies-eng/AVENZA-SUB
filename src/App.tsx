@@ -7,6 +7,8 @@ import { CustomerDashboard } from './components/CustomerDashboard';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { MfaGate } from './components/TwoFactor';
 import { AvenzaLoader } from './components/AvenzaLoader';
+import { IdleWarning } from './components/ConfirmSignOut';
+import { NOTICE_KEY, clearActivity, markActive, useIdleLogout } from './lib/idle';
 
 const toCustomer = (u: any) => ({
   id: u.id,
@@ -53,27 +55,39 @@ export const App: React.FC = () => {
       navigate('/avenzascure-super-administrator');
       return;
     }
+    markActive();
     try { sessionStorage.setItem('avenza_fresh_login', '1'); } catch { /* skeleton is optional */ }
     setSessionUser(toCustomer(user));
     navigate('/');
   };
 
   const handleAdminAuthSuccess = (admin: any) => {
+    markActive();
     setAdminSession(admin);
     navigate('/avenzascure-super-administrator');
   };
 
   const handleCustomerSignOut = async () => {
-    await supabase.auth.signOut();
+    clearActivity();
+    await supabase.auth.signOut().catch(() => undefined);
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     setSessionUser(null);
     navigate('/login');
   };
 
   const handleAdminSignOut = async () => {
-    await supabase.auth.signOut();
+    clearActivity();
+    await supabase.auth.signOut({ scope: 'global' }).catch(() => undefined);
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     setAdminSession(null);
     navigate('/avenzascure-super-administrator');
   };
+
+  const signedIn = Boolean(sessionUser || adminSession);
+  const idle = useIdleLogout(signedIn, () => {
+    try { sessionStorage.setItem(NOTICE_KEY, 'You were signed out after 30 minutes of inactivity.'); } catch { /* optional */ }
+    if (adminSession) void handleAdminSignOut(); else void handleCustomerSignOut();
+  });
 
   if (isInitializing) {
     return (
@@ -85,6 +99,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen av-bg text-slate-100 flex flex-col justify-center">
+      {signedIn && idle.secondsLeft !== null && (
+        <IdleWarning seconds={idle.secondsLeft} onStay={idle.stay} onSignOut={() => (adminSession ? handleAdminSignOut() : handleCustomerSignOut())} />
+      )}
       <Routes>
         {/* Dedicated Super Administrator Route */}
         <Route
